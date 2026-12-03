@@ -1,0 +1,11 @@
+name = "travel-journal-claude"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+# Only the main address: preview URLs would be more ways in to the same secrets.
+preview_urls = false
+
+[vars]
+# Keep in step with the model the app's ClaudeTripStoryWriter asks for.
+ALLOWED_MODELS = "claude-opus-5-5"
+
+# Secrets, never in this file: wrangler secret put ANTHROPIC_API_KEY / APP_TOKEN
