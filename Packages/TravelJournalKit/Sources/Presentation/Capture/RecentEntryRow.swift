@@ -87,7 +87,7 @@ struct RecentEntryRow: View {
                 tagChips
             }
         case .failed:
-            StatusLabel(failureText, systemImage: "tag.slash")
+            StatusLabel(entry.indexingFailureText, systemImage: "tag.slash")
         case .done:
             if !tags.isEmpty {
                 tagChips
@@ -107,16 +107,6 @@ struct RecentEntryRow: View {
     private var place: String? {
         let parts = [entry.landmark, entry.placeName].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
-    private var failureText: String {
-        switch entry.indexingFailure {
-        case .tooLong: "Too long to tag"
-        case .unsupportedLanguage: "Not tagged: only English is supported"
-        case .declined: "Not tagged automatically"
-        case .noContent: entry.audioName == nil ? "Not tagged" : "Not tagged: couldn't transcribe"
-        case .unexpected, nil: "Not tagged"
-        }
     }
 
     /// Mood is stored as a tag from a fixed vocabulary; it's shown apart so it doesn't read like a topic.

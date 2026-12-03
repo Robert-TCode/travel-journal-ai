@@ -53,9 +53,7 @@ struct TripDetailView: View {
             ForEach(viewModel.days()) { day in
                 VStack(alignment: .leading, spacing: Spacing.s) {
                     SectionHeader("Day \(day.number) · \(day.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
-                    ForEach(day.entries) { entry in
-                        RecentEntryRow(entry: entry, photoURL: viewModel.photoURL(for: entry))
-                    }
+                    MosaicView(rows: MosaicLayout.rows(for: day.entries), photoURL: viewModel.photoURL(for:))
                 }
             }
         }
@@ -96,7 +94,8 @@ private struct StorySection: View {
                 .foregroundStyle(Palette.ink)
             StatusLabel("Written \(location(of: story.writer))", systemImage: story.writer == .onDevice ? "iphone" : "cloud")
             if !viewModel.storyIsCurrent {
-                tellButton(title: "New memories since. Update the story")
+                StatusLabel("New memories since this story.", systemImage: "sparkles")
+                tellButton(title: "Update story")
             }
         }
         .padding(Spacing.m)

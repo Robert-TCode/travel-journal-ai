@@ -23,6 +23,9 @@ struct TripsView: View {
                 .navigationDestination(for: Trip.self) { trip in
                     TripDetailView(trip: trip, dependencies: dependencies)
                 }
+                .navigationDestination(for: EntryRoute.self) { route in
+                    EntryDetailView(route: route, dependencies: dependencies)
+                }
         }
         .task { await viewModel.observeTrips() }
         .task { await viewModel.observeEntries() }
