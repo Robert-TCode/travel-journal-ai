@@ -60,8 +60,18 @@ result always opens a real memory.
 Opening a trip shows its memories by day and a **Tell the story** button. The on-device model writes a short story
 and picks highlights, again only from the trip's own entries. The story is stored with a fingerprint of the entries,
 so it opens instantly next time and offers an update once something changed. It never writes on its own: every story
-is a tap. Private Cloud Compute will write longer, richer stories once the entitlement is granted; the writer sits
-behind a protocol, so only the composition root changes.
+is a tap.
+
+Two writers sit behind one protocol, and the composition root picks one:
+
+- **On device** (default): the 8k-context model retells only what the notes say.
+- **Claude Opus 5.5**, through Anthropic's [ClaudeForFoundationModels](https://github.com/anthropics/ClaudeForFoundationModels)
+  package: the same `LanguageModelSession`, schema and highlights, plus a little well-known context about the places
+  and dishes the notes name. Requests go through a small Cloudflare Worker ([`Proxy/`](Proxy/README.md)) that holds
+  the API key, so the app ships none. The screen says where the notes go before the tap.
+
+Private Cloud Compute and Claude's App Attest sign-in both need a paid Apple Developer membership, which this project
+does without.
 
 ## What I measured
 
@@ -84,6 +94,7 @@ stories: my own journal on the same iPhone. Details, raw tables and what each ru
 | Does search ever show a wrong memory? | Not in any run: grounding the answer in the found IDs held, and "nothing found" was always right |
 | How long does a search take? | ~1.3 s: retrieval ~1 s, selection ~0.35 s |
 | How long does an on-device trip story take? | ~3.6 s for a short trip, with highlights only from real entries |
+| And with Claude? | ~7 s and about a cent for a short trip; it adds place context (what shoyu ramen is, why Gion is famous) without inventing what you did |
 
 ## Status
 
@@ -93,9 +104,9 @@ stories: my own journal on the same iPhone. Details, raw tables and what each ru
 - [x] Voice notes with on-device transcription
 - [x] Live tags while you watch
 - [x] Search across memories (Core Spotlight, local RAG), with an on-device eval
-- [x] Trip screen with an on-device story
+- [x] Trip screen with a story, on device or by Claude through a key-holding relay
 - [ ] Editable tags, trip mosaic
-- [ ] Trip story and "ask about this memory" with Private Cloud Compute (waiting for the entitlement)
+- [ ] "Ask about this memory" with Claude
 - [ ] Evaluation across models
 
 ## Architecture
@@ -112,7 +123,8 @@ Evaluation/
   PromptLab/                   Scores prompt changes against the real model on the Mac
   PhotoEval/                   Runs the app's indexer on photos on a real iPhone
   SearchEval/                  Runs search on the iPhone's own journal
-  StoryEval/                   Writes every trip's story on the iPhone
+  StoryEval/                   Writes every trip's story on the iPhone, on device and with Claude
+Proxy/                         Cloudflare Worker that relays the app's Claude requests and holds the API key
 ```
 
 Dependencies point inwards: `Presentation → Domain ← DataLayer`. Foundation Models types never leave DataLayer, so
@@ -134,8 +146,7 @@ xcodebuild test -project TravelJournal.xcodeproj -scheme TravelJournal -destinat
 
 ## Privacy
 
-Indexing, search and stories run on the phone. Notes, photos, transcripts and tags never leave it. No API keys ship
-in the app. Entries are in the phone's Spotlight index, so they also show up in the system search, on the phone only.
+Indexing, search and on-device stories run on the phone. No API keys ship in the app. Entries are in the phone's Spotlight index, so they also show up in the system search, on the phone only.
 
 What does leave the phone when you save an entry, only if location is allowed and there is a network:
 
@@ -144,7 +155,13 @@ What does leave the phone when you save an entry, only if location is allowed an
 | Coordinates | Apple Maps (MapKit) | Place name, and landmarks within 300 m |
 | Coordinates | [Open-Meteo](https://open-meteo.com) (no account, no key) | Weather, sunrise and sunset at that moment |
 
-Nothing else is sent: no text, no tags, no identifiers.
+When you tap **Tell the story** with Claude configured, and only then:
+
+| Data | Sent to | Why |
+|---|---|---|
+| The trip's notes, transcripts, tags, places and dates (no photos) | The app's relay on Cloudflare, then Anthropic's API | Claude writes the story |
+
+The relay passes requests through without storing them. Nothing else is sent: no photos, no identifiers.
 
 The photos and journals used in the evaluations are personal: they and the reports quoting them are not in this
 repository.
