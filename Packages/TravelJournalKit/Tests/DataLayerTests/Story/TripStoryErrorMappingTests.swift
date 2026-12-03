@@ -1,3 +1,4 @@
+import ClaudeForFoundationModels
 import Domain
 import Foundation
 import FoundationModels
@@ -30,5 +31,15 @@ struct TripStoryErrorMappingTests {
 
     @Test func aStoryErrorPassesThrough() {
         #expect(TripStoryError(TripStoryError.tooLong) == .tooLong)
+    }
+
+    /// Retrying the same tap can't fix a missing or rejected App Attest credential, so it isn't "not ready".
+    @Test(arguments: [ClaudeError.missingCredential, .attestationUnsupported, .attestationFailed])
+    func aClaudeCredentialProblemIsAccessDenied(error: ClaudeError) {
+        #expect(TripStoryError(error) == .cloudAccessDenied)
+    }
+
+    @Test func noConnectionIsOffline() {
+        #expect(TripStoryError(URLError(.notConnectedToInternet)) == .offline)
     }
 }

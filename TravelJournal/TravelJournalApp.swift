@@ -46,7 +46,10 @@ struct TravelJournalApp: App {
             recorder: AudioFileVoiceRecorder(),
             liveIndexing: liveIndexing,
             searcher: FoundationModelsMemorySearcher(),
-            stories: TripStoryService(writer: FoundationModelsTripStoryWriter(), repository: store.stories)
+            stories: TripStoryService(
+                writer: ClaudeConfiguration.writer() ?? FoundationModelsTripStoryWriter(),
+                repository: store.stories
+            )
         )
     }
 

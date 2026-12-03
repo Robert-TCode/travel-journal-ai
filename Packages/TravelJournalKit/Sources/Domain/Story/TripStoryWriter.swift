@@ -27,5 +27,9 @@ public enum TripStoryError: Error, Equatable {
     case unsupportedLanguage
     /// Guardrails or a refusal.
     case declined
+    /// A cloud writer can't be reached: no connection.
+    case offline
+    /// A cloud writer refused this app, e.g. its relay rejected the app token. Retrying won't help.
+    case cloudAccessDenied
     case unexpected
 }

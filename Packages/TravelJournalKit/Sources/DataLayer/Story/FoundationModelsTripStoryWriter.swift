@@ -20,8 +20,8 @@ public final class FoundationModelsTripStoryWriter: TripStoryWriter {
         let start = clock.now
         do {
             let (journal, noteLength) = try await fittingJournal(for: trip, entries: entries)
-            let session = LanguageModelSession(model: model, instructions: StoryPrompt.instructions)
-            let response = try await session.respond(to: journal, schema: StoryPrompt.schema(entryCount: entries.count))
+            let session = LanguageModelSession(model: model, instructions: StoryPrompt.Style.retellOnly.instructions)
+            let response = try await session.respond(to: journal, schema: StoryPrompt.schema(entryCount: entries.count, style: .retellOnly))
             let draft = try StoryPrompt.draft(from: response.content, entries: entries)
             logger.info("""
                 story: \(entries.count) entries\(noteLength.map { ", notes trimmed to \($0) characters" } ?? "", privacy: .public), \
@@ -38,8 +38,8 @@ public final class FoundationModelsTripStoryWriter: TripStoryWriter {
     /// The full journal when it fits, otherwise shorter and shorter notes. Throws `tooLong` when even short notes don't fit.
     private func fittingJournal(for trip: Trip, entries: [Entry]) async throws -> (String, Int?) {
         // The schema grows by one label per entry, so a long trip's schema takes real room too.
-        let fixed = try await model.tokenCount(for: Instructions(StoryPrompt.instructions))
-            + model.tokenCount(for: StoryPrompt.schema(entryCount: entries.count))
+        let fixed = try await model.tokenCount(for: Instructions(StoryPrompt.Style.retellOnly.instructions))
+            + model.tokenCount(for: StoryPrompt.schema(entryCount: entries.count, style: .retellOnly))
         let budget = model.contextSize - StoryPrompt.responseReserve - fixed
         for noteLength in [nil, 300, 150, 60] as [Int?] {
             let journal = StoryPrompt.journal(for: trip, entries: entries, noteLength: noteLength)

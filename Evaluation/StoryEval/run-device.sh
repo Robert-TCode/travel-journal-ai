@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Writes the story of every trip on a connected iPhone with the on-device model and copies the report here.
 # Usage: Evaluation/StoryEval/run-device.sh <device identifier>
+# CLAUDE=1 also writes each story with Claude through the relay: that spends API credit.
 # The report quotes your journal: report-device.md is ignored by git, keep it that way.
 set -euo pipefail
 
@@ -11,7 +12,9 @@ bundle=${BUNDLE_ID:-$(sed -n 's/^PRODUCT_BUNDLE_IDENTIFIER *= *//p' "$local_conf
 bundle=${bundle:-com.example.TravelJournal}
 container=(--domain-type appDataContainer --domain-identifier "$bundle")
 
-xcrun devicectl device process launch --device "$device" --terminate-existing "$bundle" -- -storyEval > /dev/null
+args=(-storyEval)
+[[ -n "${CLAUDE:-}" ]] && args+=(-withClaude)
+xcrun devicectl device process launch --device "$device" --terminate-existing "$bundle" -- "${args[@]}" > /dev/null
 echo "Running on the iPhone… keep it unlocked with the app open."
 
 for _ in {1..60}; do

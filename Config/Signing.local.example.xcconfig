@@ -1,3 +1,8 @@
 // Copy to Signing.local.xcconfig (ignored by git).
 DEVELOPMENT_TEAM = YOUR_TEAM_ID
 PRODUCT_BUNDLE_IDENTIFIER = com.yourname.TravelJournal
+
+// Optional: trip stories by Claude, through your own relay (see Proxy/README.md).
+// The host only, without https:// (xcconfig reads // as a comment), and the APP_TOKEN you gave the relay.
+// CLAUDE_RELAY_HOST = travel-journal-claude.yourname.workers.dev
+// CLAUDE_APP_TOKEN = ...

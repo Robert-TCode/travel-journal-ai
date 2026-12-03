@@ -1,3 +1,4 @@
+import ClaudeForFoundationModels
 import Domain
 import Foundation
 import FoundationModels
@@ -20,6 +21,14 @@ extension TripStoryError {
             }
         case SystemLanguageModel.Error.assetsUnavailable, LanguageModelSession.Error.concurrentRequests:
             self = .notReady
+        case let error as ClaudeError:
+            switch error {
+            // A credential problem: retrying the same tap won't fix it.
+            case .missingCredential, .attestationUnsupported, .attestationFailed: self = .cloudAccessDenied
+            @unknown default: self = .unexpected
+            }
+        case let error as URLError where [.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed].contains(error.code):
+            self = .offline
         default:
             self = .unexpected
         }

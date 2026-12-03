@@ -36,6 +36,8 @@ public struct TripStory: Sendable, Equatable {
     public enum Writer: String, Sendable, Equatable {
         case onDevice
         case privateCloudCompute
+        /// Anthropic's Claude, through its API.
+        case claude
     }
 
     /// What a writer returns; the service adds what only it knows.

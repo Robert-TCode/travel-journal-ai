@@ -51,7 +51,7 @@ struct StoryPromptTests {
     }
 
     @Test func highlightsCanOnlyNameTheListedEntries() throws {
-        let json = String(decoding: try JSONEncoder().encode(try StoryPrompt.schema(entryCount: 2)), as: UTF8.self)
+        let json = String(decoding: try JSONEncoder().encode(try StoryPrompt.schema(entryCount: 2, style: .retellOnly)), as: UTF8.self)
 
         #expect(json.contains("\"e2\""))
         #expect(!json.contains("\"e3\""))
@@ -75,5 +75,13 @@ struct StoryPromptTests {
             text: "You went to Owakudani.",
             highlights: [.init(entryID: entries[0].id, caption: "Black ice cream")]
         ))
+    }
+
+    /// The small on-device model is weak at facts, so only Claude may add context about places, and neither may
+    /// change what the user did.
+    @Test func onlyTheCloudStyleMayAddPlaceContext() {
+        #expect(StoryPrompt.Style.retellOnly.instructions.contains("don't add facts about the places"))
+        #expect(StoryPrompt.Style.withPlaceContext.instructions.contains("well-known context about a place"))
+        #expect(StoryPrompt.Style.withPlaceContext.instructions.contains("never invent or embellish it"))
     }
 }

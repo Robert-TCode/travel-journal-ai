@@ -94,7 +94,7 @@ private struct StorySection: View {
             Text(story.text)
                 .font(.dsBody)
                 .foregroundStyle(Palette.ink)
-            StatusLabel(writtenBy(story.writer), systemImage: story.writer == .onDevice ? "iphone" : "cloud")
+            StatusLabel("Written \(location(of: story.writer))", systemImage: story.writer == .onDevice ? "iphone" : "cloud")
             if !viewModel.storyIsCurrent {
                 tellButton(title: "New memories since. Update the story")
             }
@@ -109,7 +109,7 @@ private struct StorySection: View {
         if viewModel.isWritingStory {
             HStack(spacing: Spacing.s) {
                 ProgressView()
-                Text("Writing your story \(viewModel.writer == .onDevice ? "on this iPhone" : "with Private Cloud Compute")…")
+                Text("Writing your story \(location(of: viewModel.writer))…")
                     .font(.dsMeta)
                     .foregroundStyle(Palette.secondaryInk)
             }
@@ -117,20 +117,27 @@ private struct StorySection: View {
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 Button(title) { Task { await viewModel.tellStory() } }
                     .buttonStyle(.dsPrimary)
-                // Said before the tap, so the user knows where their notes go before they go anywhere.
-                Text(viewModel.writer == .onDevice
-                     ? "Written on this iPhone. Nothing leaves it."
-                     : "Your notes are sent to Apple's Private Cloud Compute to write it.")
+                Text(disclosure(viewModel.writer))
                     .font(.dsMeta)
                     .foregroundStyle(Palette.secondaryInk)
             }
         }
     }
 
-    private func writtenBy(_ writer: TripStory.Writer) -> String {
+    private func location(of writer: TripStory.Writer) -> String {
         switch writer {
-        case .onDevice: "Written on this iPhone"
-        case .privateCloudCompute: "Written with Private Cloud Compute"
+        case .onDevice: "on this iPhone"
+        case .privateCloudCompute: "with Private Cloud Compute"
+        case .claude: "by Claude"
+        }
+    }
+
+    /// Shown before the tap, so the user knows where their notes go before they go anywhere.
+    private func disclosure(_ writer: TripStory.Writer) -> String {
+        switch writer {
+        case .onDevice: "Written on this iPhone. Nothing leaves it."
+        case .privateCloudCompute: "Your notes are sent to Apple's Private Cloud Compute to write it."
+        case .claude: "Your notes for this trip are sent through the app's relay to Anthropic's Claude to write it. Photos stay on your iPhone."
         }
     }
 
@@ -141,6 +148,8 @@ private struct StorySection: View {
         case .unsupportedLanguage: "Stories can only be written from English notes for now."
         case .declined: "Couldn't write a story for this trip."
         case .noEntries: "Add a memory first, then tell the story."
+        case .offline: "No connection. Claude needs the internet to write the story."
+        case .cloudAccessDenied: "The app couldn't sign in to Claude, so the story can't be written."
         case .unexpected: "Couldn't write the story this time."
         }
     }
