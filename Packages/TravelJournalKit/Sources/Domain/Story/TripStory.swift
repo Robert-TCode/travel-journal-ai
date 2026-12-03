@@ -1,23 +1,24 @@
 import Foundation
 
 /// A trip told as a short story, with highlights that point at the user's own entries.
-/// Stored with a fingerprint of the entries it was written from, so it opens instantly until the trip changes.
+/// Stored with the IDs of the entries it was written from: it opens instantly, and only a new entry makes it outdated.
 public struct TripStory: Sendable, Equatable {
     public let tripID: UUID
     public let title: String
     public let text: String
     public let highlights: [Highlight]
     public let writer: Writer
-    public let fingerprint: String
+    /// The entries the story was written from.
+    public let entryIDs: Set<UUID>
     public let createdAt: Date
 
-    public init(tripID: UUID, title: String, text: String, highlights: [Highlight], writer: Writer, fingerprint: String, createdAt: Date) {
+    public init(tripID: UUID, title: String, text: String, highlights: [Highlight], writer: Writer, entryIDs: Set<UUID>, createdAt: Date) {
         self.tripID = tripID
         self.title = title
         self.text = text
         self.highlights = highlights
         self.writer = writer
-        self.fingerprint = fingerprint
+        self.entryIDs = entryIDs
         self.createdAt = createdAt
     }
 
@@ -51,5 +52,11 @@ public struct TripStory: Sendable, Equatable {
             self.text = text
             self.highlights = highlights
         }
+    }
+
+    /// True while the trip has no entry the story doesn't know. Edits to known entries, such as tags that arrive after
+    /// indexing, don't count: rewriting a story costs a cloud call, and a new tag rarely changes the story.
+    public func covers(_ entries: [Entry]) -> Bool {
+        entries.allSatisfy { entryIDs.contains($0.id) }
     }
 }

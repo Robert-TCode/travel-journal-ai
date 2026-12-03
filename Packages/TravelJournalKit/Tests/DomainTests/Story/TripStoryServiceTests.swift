@@ -1,14 +1,23 @@
 import Foundation
+import Synchronization
 import Testing
 import Domain
 
-private struct StoryWriterStub: TripStoryWriter {
+/// Counts its calls: every call is a model call the user may pay for.
+private final class StoryWriterStub: TripStoryWriter {
     let draft: @Sendable (_ entries: [Entry]) -> TripStory.Draft
+    private let calls = Mutex(0)
 
-    var writer: TripStory.Writer { .onDevice }
+    init(draft: @escaping @Sendable (_ entries: [Entry]) -> TripStory.Draft) {
+        self.draft = draft
+    }
+
+    var callCount: Int { calls.withLock { $0 } }
+    var writer: TripStory.Writer { .claude }
 
     func write(trip: Trip, entries: [Entry]) async throws -> TripStory.Draft {
-        draft(entries)
+        calls.withLock { $0 += 1 }
+        return draft(entries)
     }
 }
 
@@ -25,8 +34,16 @@ struct TripStoryServiceTests {
     private let store = StoryStore()
     private let date = Date(timeIntervalSince1970: 1_000)
 
+    private func makeSUT(_ writer: StoryWriterStub) -> TripStoryService {
+        TripStoryService(writer: writer, repository: store, now: { [date] in date })
+    }
+
     private func makeSUT(_ draft: @escaping @Sendable ([Entry]) -> TripStory.Draft) -> TripStoryService {
-        TripStoryService(writer: StoryWriterStub(draft: draft), repository: store, now: { [date] in date })
+        makeSUT(StoryWriterStub(draft: draft))
+    }
+
+    private static func anyDraft(_ entries: [Entry]) -> TripStory.Draft {
+        TripStory.Draft(title: "T", text: "S", highlights: [])
     }
 
     @Test func writesOldestFirstAndKeepsOnlyHighlightsOfRealEntries() async throws {
@@ -44,22 +61,58 @@ struct TripStoryServiceTests {
         let story = try await sut.writeStory(for: trip, entries: [ramen, temple])
 
         #expect(story.highlights == [.init(entryID: ramen.id, caption: "Dinner")])
-        #expect(story.writer == .onDevice)
+        #expect(story.writer == .claude)
         #expect(story.createdAt == date)
+        #expect(story.entryIDs == [ramen.id, temple.id])
         #expect(await store.saved == [story])
     }
 
-    /// Opening a trip never calls the model: a stored story shows instantly, marked outdated once entries change.
-    @Test func aStoredStoryIsCurrentUntilAnEntryChanges() async throws {
+    /// Tags arriving after indexing, or an edited note, aren't worth a new cloud call.
+    @Test func editsToKnownEntriesKeepTheStoryCurrent() async throws {
         var ramen = Entry(tripID: trip.id, text: "Ramen", tags: ["ramen"])
-        let sut = makeSUT { _ in TripStory.Draft(title: "T", text: "S", highlights: []) }
+        let sut = makeSUT(Self.anyDraft)
         _ = try await sut.writeStory(for: trip, entries: [ramen])
 
-        #expect(await sut.storedStory(for: trip, entries: [ramen])?.isCurrent == true)
-
         ramen.tags.append("noodles")
-        #expect(await sut.storedStory(for: trip, entries: [ramen])?.isCurrent == false)
-        #expect(await sut.storedStory(for: trip, entries: [ramen, Entry(tripID: trip.id, text: "New")])?.isCurrent == false)
+        ramen.text = "Ramen near the station"
+
+        #expect(await sut.storedStory(for: trip, entries: [ramen])?.isCurrent == true)
+    }
+
+    @Test func aNewEntryMakesTheStoryOutdated() async throws {
+        let ramen = Entry(tripID: trip.id, text: "Ramen")
+        let sut = makeSUT(Self.anyDraft)
+        _ = try await sut.writeStory(for: trip, entries: [ramen])
+
+        #expect(await sut.storedStory(for: trip, entries: [ramen, Entry(tripID: trip.id, text: "Temple")])?.isCurrent == false)
+    }
+
+    /// The service itself refuses, so no screen or future caller can spend tokens on the same story twice.
+    @Test func aCurrentStoryIsReturnedWithoutCallingTheModel() async throws {
+        var ramen = Entry(tripID: trip.id, text: "Ramen")
+        let writer = StoryWriterStub(draft: Self.anyDraft)
+        let sut = makeSUT(writer)
+        let first = try await sut.writeStory(for: trip, entries: [ramen])
+
+        ramen.tags = ["ramen"]
+        let second = try await sut.writeStory(for: trip, entries: [ramen])
+
+        #expect(second == first)
+        #expect(writer.callCount == 1)
+        #expect(await store.saved.count == 1)
+    }
+
+    @Test func aNewEntryAllowsANewStory() async throws {
+        let ramen = Entry(tripID: trip.id, text: "Ramen")
+        let temple = Entry(tripID: trip.id, text: "Temple")
+        let writer = StoryWriterStub(draft: Self.anyDraft)
+        let sut = makeSUT(writer)
+        _ = try await sut.writeStory(for: trip, entries: [ramen])
+
+        let updated = try await sut.writeStory(for: trip, entries: [ramen, temple])
+
+        #expect(writer.callCount == 2)
+        #expect(updated.entryIDs == [ramen.id, temple.id])
     }
 
     @Test func aTripWithoutStoryHasNothingStored() async {
@@ -74,14 +127,5 @@ struct TripStoryServiceTests {
         await #expect(throws: TripStoryError.noEntries) {
             try await sut.writeStory(for: trip, entries: [])
         }
-    }
-
-    /// Stored next to the story, so it must not depend on order or on Swift's per-launch hash seed.
-    @Test func theFingerprintIgnoresOrderAndIsStable() {
-        let a = Entry(id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!, tripID: trip.id, text: "A")
-        let b = Entry(id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!, tripID: trip.id, text: "B")
-
-        #expect(TripStory.fingerprint(of: [a, b]) == TripStory.fingerprint(of: [b, a]))
-        #expect(TripStory.fingerprint(of: [a, b]) == "bd716d8ac1e3c935")
     }
 }

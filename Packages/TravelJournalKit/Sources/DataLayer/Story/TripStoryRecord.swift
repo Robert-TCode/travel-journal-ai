@@ -11,7 +11,7 @@ final class TripStoryRecord {
     var highlightEntryIDs: [String] = []
     var highlightCaptions: [String] = []
     var writer: String
-    var fingerprint: String
+    var entryIDs: [String] = []
     var createdAt: Date
 
     init(_ story: TripStory) {
@@ -19,7 +19,6 @@ final class TripStoryRecord {
         title = ""
         text = ""
         writer = ""
-        fingerprint = ""
         createdAt = story.createdAt
         update(from: story)
     }
@@ -30,7 +29,7 @@ final class TripStoryRecord {
         highlightEntryIDs = story.highlights.map(\.entryID.uuidString)
         highlightCaptions = story.highlights.map(\.caption)
         writer = story.writer.rawValue
-        fingerprint = story.fingerprint
+        entryIDs = story.entryIDs.map(\.uuidString).sorted()
         createdAt = story.createdAt
     }
 
@@ -43,7 +42,7 @@ final class TripStoryRecord {
                 UUID(uuidString: id).map { TripStory.Highlight(entryID: $0, caption: caption) }
             },
             writer: TripStory.Writer(rawValue: writer) ?? .onDevice,
-            fingerprint: fingerprint,
+            entryIDs: Set(entryIDs.compactMap(UUID.init(uuidString:))),
             createdAt: createdAt
         )
     }

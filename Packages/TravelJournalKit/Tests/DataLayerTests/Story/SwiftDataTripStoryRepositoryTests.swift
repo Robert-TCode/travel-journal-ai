@@ -11,14 +11,14 @@ struct SwiftDataTripStoryRepositoryTests {
         let first = TripStory(
             tripID: tripID, title: "First", text: "Text",
             highlights: [.init(entryID: UUID(), caption: "Ramen")],
-            writer: .onDevice, fingerprint: "abc", createdAt: Date(timeIntervalSince1970: 100)
+            writer: .onDevice, entryIDs: [UUID(), UUID()], createdAt: Date(timeIntervalSince1970: 100)
         )
         try await sut.save(first)
         #expect(try await sut.story(forTrip: tripID) == first)
 
         let second = TripStory(
             tripID: tripID, title: "Second", text: "Text", highlights: [],
-            writer: .privateCloudCompute, fingerprint: "def", createdAt: Date(timeIntervalSince1970: 200)
+            writer: .claude, entryIDs: [], createdAt: Date(timeIntervalSince1970: 200)
         )
         try await sut.save(second)
 

@@ -74,7 +74,7 @@ struct TripDetailViewModelTests {
         let ramen = Entry(tripID: trip.id, text: "Ramen")
         let stored = TripStory(
             tripID: trip.id, title: "Earlier", text: "Text", highlights: [], writer: .onDevice,
-            fingerprint: TripStory.fingerprint(of: [ramen]), createdAt: .now
+            entryIDs: [ramen.id], createdAt: .now
         )
         let sut = makeSUT(stories: .stub(repository: InMemoryStoryRepository([stored])))
         let task = await observing(sut, [ramen])

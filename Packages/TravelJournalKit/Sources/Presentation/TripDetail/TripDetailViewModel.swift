@@ -75,8 +75,8 @@ final class TripDetailViewModel {
         do {
             let written = try await dependencies.stories.writeStory(for: trip, entries: entries)
             story = written
-            // Entries may have changed while the model wrote; compare with what is there now.
-            storyIsCurrent = written.fingerprint == TripStory.fingerprint(of: entries)
+            // An entry may have arrived while the model wrote; compare with what is there now.
+            storyIsCurrent = written.covers(entries)
         } catch {
             storyFailure = error as? TripStoryError ?? .unexpected
         }
