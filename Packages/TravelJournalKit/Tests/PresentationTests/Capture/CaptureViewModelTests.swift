@@ -293,6 +293,58 @@ struct CaptureViewModelPhotoTests {
         #expect(media.deletedPhotos == ["photo-1.jpg", "photo-2.jpg"])
         #expect(sut.pendingPhotos.count == 2)
     }
+    private func temporaryVideo() throws -> URL {
+        let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mov")
+        try Data("not really a movie".utf8).write(to: url)
+        return url
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func savesAVideoWithItsCaptionAndCleansUpTheTemporaryFile() async throws {
+        let repository = MockEntryRepository()
+        let (sut, _, observing) = await makeSUTWithOngoingTrip(entries: repository)
+        defer { observing.cancel() }
+        let video = try temporaryVideo()
+
+        await sut.addVideo(at: video)
+        #expect(sut.canSave)
+        sut.noteText = "Waterfall"
+        await sut.save()
+
+        #expect(repository.savedEntries.first?.videoName == "video.mov")
+        #expect(repository.savedEntries.first?.text == "Waterfall")
+        #expect(sut.pendingVideo == nil)
+        #expect(!FileManager.default.fileExists(atPath: video.path(percentEncoded: false)))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aSecondVideoReplacesTheFirst() async throws {
+        let (sut, _, observing) = await makeSUTWithOngoingTrip()
+        defer { observing.cancel() }
+        let first = try temporaryVideo()
+        let second = try temporaryVideo()
+
+        await sut.addVideo(at: first)
+        await sut.addVideo(at: second)
+
+        #expect(sut.pendingVideo?.url == second)
+        #expect(!FileManager.default.fileExists(atPath: first.path(percentEncoded: false)))
+    }
+
+    /// The video stays in the composer for a retry; the copy stored by the failed attempt would never be used.
+    @Test(.timeLimit(.minutes(1)))
+    func aVideoStoredForAnEntryThatFailedToSaveIsDeleted() async throws {
+        let media = MockMediaStore()
+        let (sut, _, observing) = await makeSUTWithOngoingTrip(entries: MockEntryRepository(failing: true), media: media)
+        defer { observing.cancel() }
+        await sut.addVideo(at: try temporaryVideo())
+
+        await sut.save()
+
+        #expect(sut.saveFailed)
+        #expect(media.deletedPhotos == ["video.mov"])
+        #expect(sut.pendingVideo != nil)
+    }
 }
 
 @MainActor

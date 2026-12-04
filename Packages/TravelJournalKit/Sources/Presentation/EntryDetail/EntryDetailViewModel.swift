@@ -26,6 +26,10 @@ final class EntryDetailViewModel {
         entry.photoNames.map(dependencies.media.photoURL(named:))
     }
 
+    func videoURL(of entry: Entry) -> URL? {
+        entry.videoName.map(dependencies.media.videoURL(named:))
+    }
+
     /// Mood is stored as one of the tags; it's shown apart so it doesn't read like a topic.
     func mood(of entry: Entry) -> String? {
         entry.tags.first { Mood(rawValue: $0) != nil }

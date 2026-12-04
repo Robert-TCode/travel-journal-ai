@@ -1,3 +1,4 @@
+import AVKit
 import DesignSystem
 import Domain
 import Foundation
@@ -29,7 +30,8 @@ struct EntryDetailView: View {
     @ViewBuilder
     private func header(_ entry: Entry) -> some View {
         let urls = viewModel.photoURLs(of: entry)
-        if urls.isEmpty {
+        let video = viewModel.videoURL(of: entry)
+        if urls.isEmpty && video == nil {
             SkyCard(sky: Sky(entry: entry)) {
                 Image(systemName: entry.audioName == nil ? "text.quote" : "waveform")
                     .font(.dsDisplay)
@@ -38,11 +40,14 @@ struct EntryDetailView: View {
             .padding(.horizontal, Spacing.l)
         } else {
             TabView {
+                if let video {
+                    EntryVideoPlayer(url: video)
+                }
                 ForEach(urls, id: \.self) { url in
                     PhotoFill(url: url)
                 }
             }
-            .tabViewStyle(.page(indexDisplayMode: urls.count > 1 ? .automatic : .never))
+            .tabViewStyle(.page(indexDisplayMode: urls.count + (video == nil ? 0 : 1) > 1 ? .automatic : .never))
             .frame(height: 380)
         }
     }
@@ -133,5 +138,19 @@ private struct WrappingLayout: Layout {
             }
         }
         return rows
+    }
+}
+
+/// Keeps one player for the screen's life: a new one on every redraw (tags arriving, say) would restart the video.
+private struct EntryVideoPlayer: View {
+    @State private var player: AVPlayer
+
+    init(url: URL) {
+        _player = State(initialValue: AVPlayer(url: url))
+    }
+
+    var body: some View {
+        VideoPlayer(player: player)
+            .onDisappear { player.pause() }
     }
 }

@@ -128,5 +128,8 @@ private struct FolderMediaStore: MediaStore {
     func storePhoto(_ data: Data) async throws -> String { throw CocoaError(.featureUnsupported) }
     func deletePhoto(named name: String) async {}
     func storeAudio(movingFrom url: URL) async throws -> String { throw CocoaError(.featureUnsupported) }
+    func storeVideo(copyingFrom url: URL) async throws -> String { throw CocoaError(.featureUnsupported) }
+    func videoURL(named name: String) -> URL { folder.appending(path: name) }
+    func deleteVideo(named name: String) async {}
 }
 #endif

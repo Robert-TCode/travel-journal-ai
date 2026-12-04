@@ -6,13 +6,31 @@ import UniformTypeIdentifiers
 public struct FileMediaStore: MediaStore {
     private let directory: URL
     private let audioDirectory: URL
+    private let videoDirectory: URL
 
     public init(
         directory: URL = URL.applicationSupportDirectory.appending(path: "Photos", directoryHint: .isDirectory),
-        audioDirectory: URL = URL.applicationSupportDirectory.appending(path: "Audio", directoryHint: .isDirectory)
+        audioDirectory: URL = URL.applicationSupportDirectory.appending(path: "Audio", directoryHint: .isDirectory),
+        videoDirectory: URL = URL.applicationSupportDirectory.appending(path: "Videos", directoryHint: .isDirectory)
     ) {
         self.directory = directory
         self.audioDirectory = audioDirectory
+        self.videoDirectory = videoDirectory
+    }
+
+    public func storeVideo(copyingFrom url: URL) async throws -> String {
+        try FileManager.default.createDirectory(at: videoDirectory, withIntermediateDirectories: true)
+        let name = "\(UUID().uuidString).\(url.pathExtension.isEmpty ? "mov" : url.pathExtension.lowercased())"
+        try FileManager.default.copyItem(at: url, to: videoURL(named: name))
+        return name
+    }
+
+    public func videoURL(named name: String) -> URL {
+        videoDirectory.appending(path: name, directoryHint: .notDirectory)
+    }
+
+    public func deleteVideo(named name: String) async {
+        try? FileManager.default.removeItem(at: videoURL(named: name))
     }
 
     public func storeAudio(movingFrom url: URL) async throws -> String {

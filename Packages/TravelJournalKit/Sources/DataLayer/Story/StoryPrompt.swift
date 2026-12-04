@@ -78,6 +78,8 @@ enum StoryPrompt {
         if !note.isEmpty {
             let trimmed = noteLength.map { note.count > $0 ? String(note.prefix($0)) + "…" : note } ?? note
             parts.append("\"\(trimmed)\"")
+        } else if entry.videoName != nil {
+            parts.append("a video")
         } else if !entry.photoNames.isEmpty {
             parts.append("a photo")
         }

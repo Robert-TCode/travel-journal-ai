@@ -90,6 +90,7 @@ public struct SpotlightEntryIndex: EntrySearchIndex {
         if let firstLine {
             return firstLine.count > 80 ? String(firstLine.prefix(79)) + "…" : firstLine
         }
-        return entry.audioName != nil ? "Voice note" : "Photo"
+        if entry.audioName != nil { return "Voice note" }
+        return entry.videoName != nil ? "Video" : "Photo"
     }
 }

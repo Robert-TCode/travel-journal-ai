@@ -53,15 +53,21 @@ struct NoteComposerView: View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             NoteEditor(
                 text: $viewModel.noteText,
-                placeholder: viewModel.pendingPhotos.isEmpty ? "What happened?" : "Add a caption (optional)",
+                placeholder: viewModel.pendingPhotos.isEmpty && viewModel.pendingVideo == nil ? "What happened?" : "Add a caption (optional)",
                 isFocused: $isEditingNote
             )
-            if !viewModel.pendingPhotos.isEmpty {
-                PendingPhotosStrip(photos: viewModel.pendingPhotos, onRemove: viewModel.removePhoto)
+            if !viewModel.pendingPhotos.isEmpty || viewModel.pendingVideo != nil {
+                PendingPhotosStrip(
+                    photos: viewModel.pendingPhotos,
+                    video: viewModel.pendingVideo,
+                    onRemove: viewModel.removePhoto,
+                    onRemoveVideo: viewModel.removeVideo
+                )
             }
             HStack(spacing: Spacing.s) {
                 CaptureActionButtons(
                     onPhoto: { data in await viewModel.addPhoto(data) },
+                    onVideo: { url in await viewModel.addVideo(at: url) },
                     onVoice: { isRecordingVoice = true }
                 )
                 Spacer()

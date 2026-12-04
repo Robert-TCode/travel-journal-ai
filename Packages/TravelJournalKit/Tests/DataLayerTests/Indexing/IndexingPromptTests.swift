@@ -72,8 +72,8 @@ struct IndexingPromptTests {
         #expect(IndexingPrompt.instructions(readsTextInPhotos: false) == IndexingPrompt.instructions)
     }
 
-    @Test func instructionsAskToTagWhatAPhotoShows() {
-        #expect(IndexingPrompt.instructions.contains("When a photo is attached"))
+    @Test func instructionsAskToTagWhatPhotosAndVideoFramesShow() {
+        #expect(IndexingPrompt.instructions.contains("When a photo or frames from a video are attached"))
     }
 
     @Test func goldenHourIsSpelledOutForTheModel() {

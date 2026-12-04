@@ -53,7 +53,7 @@ struct TripDetailView: View {
             ForEach(viewModel.days()) { day in
                 VStack(alignment: .leading, spacing: Spacing.s) {
                     SectionHeader("Day \(day.number) · \(day.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
-                    MosaicView(rows: MosaicLayout.rows(for: day.entries), photoURL: viewModel.photoURL(for:))
+                    MosaicView(rows: MosaicLayout.rows(for: day.entries), photoURL: viewModel.photoURL(for:), videoURL: viewModel.videoURL(for:))
                 }
             }
         }

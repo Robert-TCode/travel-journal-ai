@@ -38,4 +38,17 @@ final class MockMediaStore: MediaStore {
     func audioURL(named name: String) -> URL {
         URL.temporaryDirectory.appending(path: name)
     }
+
+    func storeVideo(copyingFrom url: URL) async throws -> String {
+        if shouldFail { throw MockRepositoryError() }
+        return "video.mov"
+    }
+
+    func videoURL(named name: String) -> URL {
+        URL.temporaryDirectory.appending(path: name)
+    }
+
+    func deleteVideo(named name: String) async {
+        deleted.withLock { $0.append(name) }
+    }
 }

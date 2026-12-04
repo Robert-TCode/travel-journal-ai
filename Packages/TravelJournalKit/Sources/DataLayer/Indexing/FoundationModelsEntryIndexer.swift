@@ -2,6 +2,7 @@ import CoreGraphics
 import Domain
 import Foundation
 import FoundationModels
+import AVFoundation
 import ImageIO
 import os
 import Vision
@@ -45,6 +46,11 @@ public final class FoundationModelsEntryIndexer: EntryIndexer {
         let text = IndexingPrompt.prompt(for: entry)
         // Only the first photo for now: each image costs tokens and latency on a small context.
         let photo = entry.photoNames.first.flatMap { Self.downsampledImage(at: media.photoURL(named: $0)) }
+        // A video is seen through three stills from its start, middle and end, never as a whole.
+        var frames: [CGImage] = []
+        if let videoName = entry.videoName {
+            frames = await Self.keyframes(of: media.videoURL(named: videoName))
+        }
         // The model decides whether a photo has text worth reading; without a photo there is nothing to read.
         let tools = readsTextInPhotos && photo != nil ? Self.textReadingTools : []
         let session = LanguageModelSession(
@@ -64,6 +70,9 @@ public final class FoundationModelsEntryIndexer: EntryIndexer {
                 text
                 if let photo {
                     Attachment(photo).label("photo")
+                }
+                for (number, frame) in frames.enumerated() {
+                    Attachment(frame).label("video frame \(number + 1) of \(frames.count)")
                 }
             }
             for try await snapshot in stream {
@@ -89,7 +98,7 @@ public final class FoundationModelsEntryIndexer: EntryIndexer {
             toolCalls: session.transcript.filter { if case .toolCalls = $0 { true } else { false } }.count
         )
         logger.info("""
-            index \(entry.id, privacy: .public)\(photo == nil ? "" : " with photo", privacy: .public), \
+            index \(entry.id, privacy: .public)\(photo == nil ? "" : " with photo", privacy: .public)\(frames.isEmpty ? "" : " with \(frames.count) video frames", privacy: .public), \
             \(entry.nearbyPlaces.count) nearby places: \(measurement.milliseconds) ms, \
             first tag after \(measurement.firstPartialMilliseconds.map { "\($0) ms" } ?? "never", privacy: .public), \
             input \(usage.input.totalTokenCount) tokens (\(usage.input.cachedTokenCount) cached), \
@@ -106,6 +115,23 @@ public final class FoundationModelsEntryIndexer: EntryIndexer {
         #else
         [OCRTool()]
         #endif
+    }
+
+    /// Three moments spread over the clip, small enough that three cost about what one photo does.
+    static func keyframes(of url: URL, count: Int = 3) async -> [CGImage] {
+        let asset = AVURLAsset(url: url)
+        guard let duration = try? await asset.load(.duration), duration.seconds > 0 else { return [] }
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 640, height: 640)
+        var frames: [CGImage] = []
+        for step in 0..<count {
+            let fraction = (Double(step) + 0.5) / Double(count)
+            if let (image, _) = try? await generator.image(at: CMTime(seconds: duration.seconds * fraction, preferredTimescale: 600)) {
+                frames.append(image)
+            }
+        }
+        return frames
     }
 
     private static func downsampledImage(at url: URL) -> CGImage? {

@@ -14,4 +14,12 @@ public protocol MediaStore: Sendable {
     func storeAudio(movingFrom url: URL) async throws -> String
 
     func audioURL(named name: String) -> URL
+
+    /// Copies a video into the store and returns its file name; the original stays where it was.
+    func storeVideo(copyingFrom url: URL) async throws -> String
+
+    func videoURL(named name: String) -> URL
+
+    /// For a video stored for an entry that then failed to save; best effort.
+    func deleteVideo(named name: String) async
 }

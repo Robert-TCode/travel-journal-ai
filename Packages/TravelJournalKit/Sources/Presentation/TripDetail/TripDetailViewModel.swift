@@ -59,6 +59,10 @@ final class TripDetailViewModel {
         entry.photoNames.first.map(dependencies.media.photoURL(named:))
     }
 
+    func videoURL(for entry: Entry) -> URL? {
+        entry.videoName.map(dependencies.media.videoURL(named:))
+    }
+
     func observeEntries() async {
         for await entries in await dependencies.entries.entryUpdates(tripID: trip.id) {
             self.entries = entries.sorted { $0.createdAt < $1.createdAt }

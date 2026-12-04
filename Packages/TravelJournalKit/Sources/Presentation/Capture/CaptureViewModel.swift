@@ -9,6 +9,13 @@ struct PendingPhoto: Identifiable {
     let thumbnail: UIImage?
 }
 
+/// A picked or recorded video, still in a temporary file until the entry is saved.
+struct PendingVideo: Identifiable {
+    let id = UUID()
+    let url: URL
+    let thumbnail: UIImage?
+}
+
 @MainActor @Observable
 final class CaptureViewModel {
     private let dependencies: AppDependencies
@@ -28,6 +35,8 @@ final class CaptureViewModel {
         }
     }
     private(set) var pendingPhotos: [PendingPhoto] = []
+    /// At most one per entry, like a voice note's audio.
+    private(set) var pendingVideo: PendingVideo?
     private(set) var recordingStartedAt: Date?
     private(set) var microphoneDenied = false
     private(set) var recordingFailed = false
@@ -45,7 +54,7 @@ final class CaptureViewModel {
     }
 
     var canSave: Bool {
-        ongoingTrip != nil && !isSaving && (hasText || !pendingPhotos.isEmpty)
+        ongoingTrip != nil && !isSaving && (hasText || !pendingPhotos.isEmpty || pendingVideo != nil)
     }
 
     private var hasText: Bool {
@@ -69,6 +78,22 @@ final class CaptureViewModel {
 
     func removePhoto(_ photo: PendingPhoto) {
         pendingPhotos.removeAll { $0.id == photo.id }
+    }
+
+    /// A second video replaces the first: an entry holds one.
+    func addVideo(at url: URL) async {
+        if let previous = pendingVideo {
+            try? FileManager.default.removeItem(at: previous.url)
+        }
+        pendingVideo = PendingVideo(url: url, thumbnail: await VideoFrames.thumbnail(of: url, side: 240))
+        didSave = false
+    }
+
+    func removeVideo() {
+        if let pendingVideo {
+            try? FileManager.default.removeItem(at: pendingVideo.url)
+        }
+        pendingVideo = nil
     }
 
     /// 1 on the day the trip started.
@@ -179,22 +204,30 @@ final class CaptureViewModel {
 
         let entry: Entry
         var photoNames: [String] = []
+        var videoName: String?
         do {
             for photo in pendingPhotos {
                 photoNames.append(try await dependencies.media.storePhoto(photo.data))
             }
-            entry = Entry(tripID: tripID, text: noteText, photoNames: photoNames)
+            if let pendingVideo {
+                videoName = try await dependencies.media.storeVideo(copyingFrom: pendingVideo.url)
+            }
+            entry = Entry(tripID: tripID, text: noteText, photoNames: photoNames, videoName: videoName)
             try await dependencies.entries.save(entry)
         } catch {
-            // The user keeps the photos in the composer and may retry; copies from this attempt would be orphans.
+            // The user keeps the media in the composer and may retry; copies from this attempt would be orphans.
             for name in photoNames {
                 await dependencies.media.deletePhoto(named: name)
+            }
+            if let videoName {
+                await dependencies.media.deleteVideo(named: videoName)
             }
             saveFailed = true
             return
         }
         noteText = ""
         pendingPhotos = []
+        removeVideo()
         didSave = true
         await dependencies.indexingQueue.enqueue(entry)
     }

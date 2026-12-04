@@ -55,12 +55,15 @@ struct MosaicLayoutTests {
             Issue.record("Expected a feature row")
             return
         }
-        #expect(featured.isPhoto)
+        #expect(featured.isVisual)
         #expect(small.map(\.entry.text) == ["note 1", "note 2"])
     }
 
     @Test func anEntryIsShownByWhatItHas() {
-        #expect(MosaicTile(photo(1)).isPhoto)
+        if case .photo = MosaicTile(photo(1)) {} else { Issue.record("Expected a photo tile") }
+        if case .video = MosaicTile(Entry(tripID: tripID, text: "", photoNames: ["p.jpg"], videoName: "v.mov")) {} else {
+            Issue.record("Expected a video tile: the video wins over its photos")
+        }
         if case .voice = MosaicTile(Entry(tripID: tripID, text: "", audioName: "a.m4a")) {} else { Issue.record("Expected a voice tile") }
         if case .note = MosaicTile(note(1)) {} else { Issue.record("Expected a note tile") }
     }

@@ -1,14 +1,17 @@
 import Domain
 import Foundation
 
-/// One memory in the mosaic. An entry with photos shows its first photo; one without shows its words on its sky.
+/// One memory in the mosaic: its video, else its first photo, else its words on its sky.
 enum MosaicTile: Identifiable, Equatable {
+    case video(Entry)
     case photo(Entry)
     case note(Entry)
     case voice(Entry)
 
     init(_ entry: Entry) {
-        if !entry.photoNames.isEmpty {
+        if entry.videoName != nil {
+            self = .video(entry)
+        } else if !entry.photoNames.isEmpty {
             self = .photo(entry)
         } else if entry.audioName != nil {
             self = .voice(entry)
@@ -19,12 +22,18 @@ enum MosaicTile: Identifiable, Equatable {
 
     var entry: Entry {
         switch self {
-        case .photo(let entry), .note(let entry), .voice(let entry): entry
+        case .video(let entry), .photo(let entry), .note(let entry), .voice(let entry): entry
         }
     }
 
     var id: UUID { entry.id }
-    var isPhoto: Bool { if case .photo = self { true } else { false } }
+    /// Photos and videos are the ones worth the large spot.
+    var isVisual: Bool {
+        switch self {
+        case .video, .photo: true
+        case .note, .voice: false
+        }
+    }
 }
 
 /// A row of the mosaic: an uneven grid that still reads in time order.
@@ -51,7 +60,7 @@ enum MosaicRow: Identifiable, Equatable {
 }
 
 enum MosaicLayout {
-    /// Lays out one day's entries, oldest first, three at a time: a photo, when there is one, takes the large spot.
+    /// Lays out one day's entries, oldest first, three at a time: a photo or video, when there is one, takes the large spot.
     /// The tail ends in a pair or a single wide tile, and four become two pairs rather than a group and a leftover.
     static func rows(for entries: [Entry]) -> [MosaicRow] {
         var tiles = entries.sorted { $0.createdAt < $1.createdAt }.map(MosaicTile.init)
@@ -66,7 +75,7 @@ enum MosaicLayout {
             default:
                 var group = Array(tiles.prefix(3))
                 tiles.removeFirst(3)
-                let featured = group.remove(at: group.firstIndex(where: \.isPhoto) ?? 0)
+                let featured = group.remove(at: group.firstIndex(where: \.isVisual) ?? 0)
                 rows.append(.feature(featured, small: group, featureOnLeading: featureOnLeading))
                 featureOnLeading.toggle()
             }

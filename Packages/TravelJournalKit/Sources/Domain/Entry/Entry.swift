@@ -11,6 +11,8 @@ public struct Entry: Sendable, Equatable, Identifiable {
     public var audioName: String?
     /// Written on device after saving, for indexing and search. Nil until transcription finishes.
     public var transcript: String?
+    /// A video file in the `MediaStore`. Indexing looks at a few of its frames, not the whole video.
+    public var videoName: String?
     public let createdAt: Date
 
     public var coordinate: Coordinate?
@@ -38,6 +40,7 @@ public struct Entry: Sendable, Equatable, Identifiable {
         photoNames: [String] = [],
         audioName: String? = nil,
         transcript: String? = nil,
+        videoName: String? = nil,
         createdAt: Date = .now,
         coordinate: Coordinate? = nil,
         placeName: String? = nil,
@@ -56,6 +59,7 @@ public struct Entry: Sendable, Equatable, Identifiable {
         self.photoNames = photoNames
         self.audioName = audioName
         self.transcript = transcript
+        self.videoName = videoName
         self.createdAt = createdAt
         self.coordinate = coordinate
         self.placeName = placeName

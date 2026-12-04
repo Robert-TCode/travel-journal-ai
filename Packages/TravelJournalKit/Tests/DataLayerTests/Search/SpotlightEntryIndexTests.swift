@@ -62,6 +62,7 @@ struct SpotlightEntryIndexTests {
     @Test(arguments: [
         (Entry(tripID: UUID(), text: "", audioName: "v.m4a"), "Voice note"),
         (Entry(tripID: UUID(), text: "", photoNames: ["p.jpg"]), "Photo"),
+        (Entry(tripID: UUID(), text: "", videoName: "v.mov"), "Video"),
         (Entry(tripID: UUID(), text: String(repeating: "a", count: 100)), String(repeating: "a", count: 79) + "…"),
     ] as [(Entry, String)])
     func titleFallsBackWhenThereAreNoWords(entry: Entry, title: String) {

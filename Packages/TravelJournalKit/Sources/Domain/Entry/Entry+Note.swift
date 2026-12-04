@@ -6,4 +6,9 @@ extension Entry {
     public var hasWrittenNote: Bool {
         [text, transcript ?? ""].contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
+
+    /// Photos or a video: something the model can look at.
+    public var hasVisuals: Bool {
+        !photoNames.isEmpty || videoName != nil
+    }
 }

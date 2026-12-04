@@ -1,35 +1,48 @@
 import DesignSystem
 import SwiftUI
+import UIKit
 
+/// The media picked for the entry being written, each with a remove button.
 struct PendingPhotosStrip: View {
     let photos: [PendingPhoto]
+    let video: PendingVideo?
     let onRemove: (PendingPhoto) -> Void
+    let onRemoveVideo: () -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Spacing.s) {
-                ForEach(photos) { photo in
-                    thumbnail(of: photo)
-                        .overlay(alignment: .topTrailing) {
-                            Button {
-                                onRemove(photo)
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .symbolRenderingMode(.palette)
-                                    .foregroundStyle(.white, .black.opacity(0.55))
-                            }
-                            .buttonStyle(.plain)
-                            .padding(4)
-                            .accessibilityLabel("Remove photo")
+                if let video {
+                    thumbnail(video.thumbnail)
+                        .overlay {
+                            Image(systemName: "play.fill")
+                                .foregroundStyle(.white)
+                                .shadow(radius: 2)
                         }
+                        .overlay(alignment: .topTrailing) { removeButton("Remove video", action: onRemoveVideo) }
+                }
+                ForEach(photos) { photo in
+                    thumbnail(photo.thumbnail)
+                        .overlay(alignment: .topTrailing) { removeButton("Remove photo") { onRemove(photo) } }
                 }
             }
         }
     }
 
-    private func thumbnail(of photo: PendingPhoto) -> some View {
+    private func removeButton(_ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "xmark.circle.fill")
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.white, .black.opacity(0.55))
+        }
+        .buttonStyle(.plain)
+        .padding(4)
+        .accessibilityLabel(label)
+    }
+
+    private func thumbnail(_ image: UIImage?) -> some View {
         Group {
-            if let image = photo.thumbnail {
+            if let image {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()

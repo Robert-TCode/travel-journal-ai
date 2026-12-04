@@ -8,6 +8,7 @@ import UIKit
 struct MosaicView: View {
     let rows: [MosaicRow]
     let photoURL: (Entry) -> URL?
+    let videoURL: (Entry) -> URL?
 
     var body: some View {
         VStack(spacing: Spacing.s) {
@@ -23,7 +24,7 @@ struct MosaicView: View {
                         tile(first).aspectRatio(4 / 3, contentMode: .fit)
                         tile(second).aspectRatio(4 / 3, contentMode: .fit)
                     }
-                case .wide(let single) where single.isPhoto:
+                case .wide(let single) where single.isVisual:
                     tile(single).aspectRatio(3 / 2, contentMode: .fit)
                 case .wide(let single):
                     // Words alone: as tall as the text needs, so a short note doesn't sit in a big empty card.
@@ -35,7 +36,7 @@ struct MosaicView: View {
 
     private func tile(_ tile: MosaicTile) -> some View {
         NavigationLink(value: EntryRoute(entryID: tile.id, tripID: tile.entry.tripID)) {
-            MosaicTileView(tile: tile, photoURL: photoURL(tile.entry))
+            MosaicTileView(tile: tile, photoURL: photoURL(tile.entry), videoURL: videoURL(tile.entry))
         }
         .buttonStyle(.plain)
     }
@@ -69,6 +70,7 @@ private struct FeatureRowLayout: Layout {
 struct MosaicTileView: View {
     let tile: MosaicTile
     let photoURL: URL?
+    let videoURL: URL?
 
     var body: some View {
         content
@@ -83,6 +85,19 @@ struct MosaicTileView: View {
     private var content: some View {
         let sky = Sky(entry: tile.entry)
         switch tile {
+        case .video:
+            ZStack {
+                if let videoURL {
+                    VideoStillFill(url: videoURL)
+                } else {
+                    sky.gradient
+                }
+                Image(systemName: "play.fill")
+                    .font(.dsTitle)
+                    .foregroundStyle(.white)
+                    .padding(Spacing.m)
+                    .background(.black.opacity(0.35), in: Circle())
+            }
         case .photo(let entry):
             ZStack(alignment: .bottomTrailing) {
                 if let photoURL {
@@ -128,6 +143,7 @@ struct MosaicTileView: View {
         let entry = tile.entry
         let words = [entry.text, entry.transcript ?? ""].first { !$0.isEmpty } ?? ""
         switch tile {
+        case .video: return words.isEmpty ? "Video" : "Video: \(words)"
         case .photo: return words.isEmpty ? "Photo" : "Photo: \(words)"
         case .voice: return words.isEmpty ? "Voice note" : "Voice note: \(words)"
         case .note: return words
@@ -155,6 +171,30 @@ struct PhotoFill: View {
             .task(id: url) {
                 let side = max(proxy.size.width, proxy.size.height) * 3
                 image = await PhotoThumbnail.thumbnail(of: url, side: side)
+            }
+        }
+    }
+}
+
+/// A still from a video, filling its frame like a photo.
+struct VideoStillFill: View {
+    let url: URL
+    @State private var image: UIImage?
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack {
+                Palette.fill
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .clipped()
+                }
+            }
+            .task(id: url) {
+                image = await VideoFrames.thumbnail(of: url, side: max(proxy.size.width, proxy.size.height) * 3)
             }
         }
     }
