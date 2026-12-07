@@ -62,6 +62,9 @@ struct TripDetailView: View {
 
 private struct StorySection: View {
     let viewModel: TripDetailViewModel
+    /// A long story starts folded, so the trip's own memories stay near the top.
+    @State private var isStoryExpanded = false
+    private static let foldedLines = 5
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
@@ -95,6 +98,14 @@ private struct StorySection: View {
             Text(story.text)
                 .font(.dsBody)
                 .foregroundStyle(Palette.ink)
+                .lineLimit(isStoryExpanded ? nil : Self.foldedLines)
+            if isFoldable(story) {
+                Button(isStoryExpanded ? "Show less" : "Read more") {
+                    withAnimation { isStoryExpanded.toggle() }
+                }
+                .font(.dsMeta)
+                .foregroundStyle(Palette.accent)
+            }
             StatusLabel("Written \(location(of: story.writer))", systemImage: story.writer == .onDevice ? "iphone" : "cloud")
             if !viewModel.storyIsCurrent {
                 StatusLabel("New memories since this story.", systemImage: "sparkles")
@@ -119,11 +130,16 @@ private struct StorySection: View {
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 Button(title) { Task { await viewModel.tellStory() } }
                     .buttonStyle(.dsPrimary)
-                Text(disclosure(viewModel.writer))
+                Text(disclosure(viewModel.writer, updating: viewModel.story != nil))
                     .font(.dsMeta)
                     .foregroundStyle(Palette.secondaryInk)
             }
         }
+    }
+
+    /// About five lines' worth on an iPhone; a shorter story has nothing to fold.
+    private func isFoldable(_ story: TripStory) -> Bool {
+        story.text.count > 280 || story.text.contains("\n")
     }
 
     private func location(of writer: TripStory.Writer) -> String {
@@ -135,11 +151,13 @@ private struct StorySection: View {
     }
 
     /// Shown before the tap, so the user knows where their notes go before they go anywhere.
-    private func disclosure(_ writer: TripStory.Writer) -> String {
-        switch writer {
-        case .onDevice: "Written on this iPhone. Nothing leaves it."
-        case .privateCloudCompute: "Your notes are sent to Apple's Private Cloud Compute to write it."
-        case .claude: "Your notes for this trip are sent through the app's relay to Anthropic's Claude to write it. Photos stay on your iPhone."
+    /// It names what the tap writes: under a story by another model, "written on this iPhone" read as being about that story.
+    private func disclosure(_ writer: TripStory.Writer, updating: Bool) -> String {
+        let what = updating ? "the update" : "the story"
+        return switch writer {
+        case .onDevice: "\(updating ? "The update" : "The story") is written on this iPhone. Nothing leaves it."
+        case .privateCloudCompute: "Your notes are sent to Apple's Private Cloud Compute to write \(what)."
+        case .claude: "Your notes for this trip are sent through the app's relay to Anthropic's Claude to write \(what). Photos stay on your iPhone."
         }
     }
 
