@@ -5,17 +5,25 @@ import FoundationModels
 import os
 import Synchronization
 
-/// Local RAG over the journal: `SpotlightSearchTool` retrieves, the on-device model selects. See `SearchPrompt`.
+/// RAG over the journal: `SpotlightSearchTool` retrieves, the model selects. See `SearchPrompt`.
+/// The index and the tool always run on the phone; with Claude as the model, the found entries' text goes to the cloud.
 /// Fresh sessions per search, so one question's results never leak into the next.
 public final class FoundationModelsMemorySearcher: MemorySearcher {
-    private let model: SystemLanguageModel
+    private let model: any LanguageModel
     private let retrievalInstructions: String
+    private let retrievalTokenLimit: Int
     private let logger = Logger(subsystem: "TravelJournal", category: "search")
 
     /// `retrievalInstructions` lets the eval try candidates; the app uses `SearchPrompt.retrievalInstructions`.
-    public init(model: SystemLanguageModel = .default, retrievalInstructions: String? = nil) {
+    /// The on-device model only needs room for its tool calls; Claude tends to say a sentence after them.
+    public init(model: any LanguageModel = SystemLanguageModel.default, retrievalInstructions: String? = nil, retrievalTokenLimit: Int = 60) {
         self.model = model
         self.retrievalInstructions = retrievalInstructions ?? SearchPrompt.retrievalInstructions
+        self.retrievalTokenLimit = retrievalTokenLimit
+    }
+
+    public static func claude(_ model: some LanguageModel) -> FoundationModelsMemorySearcher {
+        FoundationModelsMemorySearcher(model: model, retrievalTokenLimit: 400)
     }
 
     /// What one search did, for the eval report. The app only logs it.
@@ -56,7 +64,7 @@ public final class FoundationModelsMemorySearcher: MemorySearcher {
             toolQueries: toolQueries
         )
         logger.info("""
-            search: \(trace.candidates.count) candidates in \(trace.retrievalMilliseconds) ms, \
+            search with \(String(describing: type(of: self.model)), privacy: .public): \(trace.candidates.count) candidates in \(trace.retrievalMilliseconds) ms, \
             \(trace.chosen.count) chosen in \(trace.selectionMilliseconds) ms, \
             input \(trace.inputTokens) tokens, output \(trace.outputTokens) tokens
             """)
@@ -81,7 +89,7 @@ public final class FoundationModelsMemorySearcher: MemorySearcher {
         let session = LanguageModelSession(model: model, tools: [tool], instructions: retrievalInstructions)
         let usage: (input: Int, output: Int)
         do {
-            let response = try await session.respond(to: question, options: GenerationOptions(maximumResponseTokens: 60))
+            let response = try await session.respond(to: question, options: GenerationOptions(maximumResponseTokens: retrievalTokenLimit))
             usage = (response.usage.input.totalTokenCount, response.usage.output.totalTokenCount)
         } catch {
             logger.error("search retrieval failed: \(String(describing: error), privacy: .public)")

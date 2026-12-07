@@ -54,6 +54,7 @@ final class TripsViewModel {
         searchGeneration += 1
         let generation = searchGeneration
         search = .searching
+        searchedWithCloud = dependencies.cloudSwitch.usesCloud
         do {
             let ids = try await dependencies.searcher.search(question)
             // A newer submit or a clear happened while the model worked: its answer wins.
@@ -65,6 +66,9 @@ final class TripsViewModel {
             search = .failed
         }
     }
+
+    /// Which model the shown results came from, captured when the search ran.
+    private(set) var searchedWithCloud = false
 
     func clearSearch() {
         searchGeneration += 1

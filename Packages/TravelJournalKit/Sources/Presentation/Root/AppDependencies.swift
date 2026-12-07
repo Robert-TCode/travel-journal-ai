@@ -13,6 +13,7 @@ public struct AppDependencies: Sendable {
     let liveIndexing: LiveIndexing
     let searcher: any MemorySearcher
     let stories: TripStoryService
+    let cloudSwitch: any CloudModelSwitch
 
     public init(
         availability: any AIModelAvailabilityService,
@@ -25,7 +26,8 @@ public struct AppDependencies: Sendable {
         recorder: any VoiceRecorder,
         liveIndexing: LiveIndexing,
         searcher: any MemorySearcher,
-        stories: TripStoryService
+        stories: TripStoryService,
+        cloudSwitch: any CloudModelSwitch = OnDeviceOnly()
     ) {
         self.availability = availability
         self.entries = entries
@@ -38,5 +40,6 @@ public struct AppDependencies: Sendable {
         self.liveIndexing = liveIndexing
         self.searcher = searcher
         self.stories = stories
+        self.cloudSwitch = cloudSwitch
     }
 }

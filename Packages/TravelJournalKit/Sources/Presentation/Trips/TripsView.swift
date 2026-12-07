@@ -47,10 +47,18 @@ struct TripsView: View {
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Spacing.m) {
-                    Text("Trips")
-                        .font(.dsDisplay)
-                        .foregroundStyle(Palette.ink)
-                        .padding(.bottom, Spacing.xs)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Trips")
+                            .font(.dsDisplay)
+                            .foregroundStyle(Palette.ink)
+                        Spacer()
+                        #if DEBUG
+                        if dependencies.cloudSwitch.isAvailable {
+                            ModelSwitchMenu(cloudSwitch: dependencies.cloudSwitch)
+                        }
+                        #endif
+                    }
+                    .padding(.bottom, Spacing.xs)
                     SearchField(
                         text: $viewModel.query,
                         onSubmit: { Task { await viewModel.submitSearch() } },
@@ -64,6 +72,9 @@ struct TripsView: View {
                             .buttonStyle(.plain)
                         }
                     } else {
+                        if viewModel.searchedWithCloud {
+                            StatusLabel("Searched with Claude", systemImage: "cloud")
+                        }
                         SearchResultsView(state: viewModel.search, photoURL: viewModel.photoURL(for:))
                     }
                 }

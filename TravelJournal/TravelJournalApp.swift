@@ -35,6 +35,8 @@ struct TravelJournalApp: App {
             repository: entries,
             live: liveIndexing
         )
+        let claude = ClaudeConfiguration.services()
+        let cloudSwitch = UserDefaultsCloudModelSwitch(isAvailable: claude != nil)
         dependencies = AppDependencies(
             availability: SystemModelAvailabilityService(),
             entries: entries,
@@ -45,11 +47,12 @@ struct TravelJournalApp: App {
             media: media,
             recorder: AudioFileVoiceRecorder(),
             liveIndexing: liveIndexing,
-            searcher: FoundationModelsMemorySearcher(),
+            searcher: RoutedMemorySearcher(onDevice: FoundationModelsMemorySearcher(), cloud: claude?.searcher, cloudSwitch: cloudSwitch),
             stories: TripStoryService(
-                writer: ClaudeConfiguration.writer() ?? FoundationModelsTripStoryWriter(),
+                writer: RoutedTripStoryWriter(onDevice: FoundationModelsTripStoryWriter(), cloud: claude?.storyWriter, cloudSwitch: cloudSwitch),
                 repository: store.stories
-            )
+            ),
+            cloudSwitch: cloudSwitch
         )
     }
 

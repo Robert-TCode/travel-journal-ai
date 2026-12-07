@@ -29,7 +29,7 @@ final class StoryEvalRunner: EvalRunner {
         let allEntries = await first(of: entries.allEntryUpdates())
         var writers: [(name: String, writer: any TripStoryWriter)] = [("On device", FoundationModelsTripStoryWriter())]
         // Claude calls cost real tokens, so they only run when asked for explicitly.
-        if ProcessInfo.processInfo.arguments.contains("-withClaude"), let claude = ClaudeConfiguration.writer() {
+        if ProcessInfo.processInfo.arguments.contains("-withClaude"), let claude = ClaudeConfiguration.services()?.storyWriter {
             writers.append(("Claude Opus 5.5", claude))
         }
         let clock = ContinuousClock()

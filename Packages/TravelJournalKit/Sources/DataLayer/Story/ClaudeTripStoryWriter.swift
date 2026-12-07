@@ -11,17 +11,8 @@ public final class ClaudeTripStoryWriter: TripStoryWriter {
     private let model: ClaudeLanguageModel
     private let logger = Logger(subsystem: "TravelJournal", category: "story")
 
-    /// Requests go through the app's own relay (`Proxy/`), which holds the API key: the app ships only `appToken`,
-    /// which opens the relay for one endpoint and one model. App Attest would remove even that, but Apple doesn't
-    /// offer it to free development teams.
-    public init(relay: URL, appToken: String) {
-        model = ClaudeLanguageModel(
-            name: .opus5_5,
-            auth: .proxied(headers: ["X-App-Token": appToken]),
-            // If Opus 5.5 declines a request for policy reasons, the API retries it on the recommended fallback.
-            fallbacks: .serverDefault,
-            baseURL: relay
-        )
+    public init(model: ClaudeLanguageModel) {
+        self.model = model
     }
 
     public var writer: TripStory.Writer { .claude }

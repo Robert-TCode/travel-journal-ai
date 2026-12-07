@@ -11,7 +11,7 @@ struct TripsSearchTests {
     private let japan = Trip(name: "Japan")
     private let entries = MockEntryRepository()
 
-    private func makeSUT(searcher: any MemorySearcher) -> TripsViewModel {
+    private func makeSUT(searcher: any MemorySearcher, cloudSwitch: any CloudModelSwitch = OnDeviceOnly()) -> TripsViewModel {
         let trips = FakeTripRepository(trips: [japan])
         return TripsViewModel(dependencies: AppDependencies(
             availability: MockAvailabilityService(),
@@ -24,7 +24,8 @@ struct TripsSearchTests {
             recorder: MockVoiceRecorder(),
             liveIndexing: LiveIndexing(),
             searcher: searcher,
-            stories: .stub()
+            stories: .stub(),
+            cloudSwitch: cloudSwitch
         ))
     }
 
@@ -163,5 +164,20 @@ struct TripsSearchTests {
         await searching.value
 
         #expect(sut.search == .idle)
+    }
+
+    /// The results say which model found them, read when the search starts so a flip mid-search can't mislabel them.
+    @Test(.timeLimit(.minutes(1)))
+    func resultsSayWhenClaudeFoundThem() async {
+        let toggle = FixedCloudSwitch(usesCloud: true)
+        let sut = makeSUT(searcher: StubMemorySearcher(), cloudSwitch: toggle)
+
+        sut.query = "ice cream"
+        await sut.submitSearch()
+        #expect(sut.searchedWithCloud)
+
+        toggle.usesCloud = false
+        await sut.submitSearch()
+        #expect(!sut.searchedWithCloud)
     }
 }
