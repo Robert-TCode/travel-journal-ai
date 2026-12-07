@@ -7,6 +7,7 @@ import Observation
 @MainActor @Observable
 public final class LiveIndexing {
     private var previews: [UUID: Entry] = [:]
+    private var indexing: Set<UUID> = []
 
     nonisolated public init() {}
 
@@ -16,11 +17,22 @@ public final class LiveIndexing {
         return previews[entry.id]
     }
 
+    /// True only while the entry is actually being transcribed or tagged. A pending entry that isn't waits for
+    /// another launch, or for the model to be ready, so "tagging" would be a promise the screen can't keep.
+    public func isIndexing(_ entry: Entry) -> Bool {
+        entry.indexingStatus == .pending && indexing.contains(entry.id)
+    }
+
+    func begin(_ id: UUID) {
+        indexing.insert(id)
+    }
+
     func show(_ preview: Entry) {
         previews[preview.id] = preview
     }
 
     func clear(_ id: UUID) {
         previews[id] = nil
+        indexing.remove(id)
     }
 }

@@ -99,6 +99,12 @@ public actor IndexingCoordinator: IndexingQueue {
     }
 
     private func index(_ queued: Entry) async {
+        await live.begin(queued.id)
+        await tagAndSave(queued)
+        await live.clear(queued.id)
+    }
+
+    private func tagAndSave(_ queued: Entry) async {
         let entry: Entry
         do {
             entry = try await addTranscripts(to: queued)
@@ -121,7 +127,6 @@ public actor IndexingCoordinator: IndexingQueue {
             })
         } catch IndexingError.temporarilyUnavailable {
             // Left pending: `resumePendingEntries()` tries again on the next launch.
-            await live.clear(entry.id)
             return
         } catch IndexingError.failed(let failure) {
             updated.indexingStatus = .failed
@@ -132,6 +137,5 @@ public actor IndexingCoordinator: IndexingQueue {
         }
         // The original entry is already stored; if this write fails, it simply stays pending.
         try? await repository.save(updated)
-        await live.clear(entry.id)
     }
 }

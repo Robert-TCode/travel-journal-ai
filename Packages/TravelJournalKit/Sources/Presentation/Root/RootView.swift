@@ -38,6 +38,7 @@ public struct RootView: View {
             }
         }
         .tint(Palette.accent)
+        .environment(dependencies.liveIndexing)
     }
 }
 

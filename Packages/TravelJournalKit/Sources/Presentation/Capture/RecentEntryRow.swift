@@ -7,6 +7,8 @@ struct RecentEntryRow: View {
     let entry: Entry
     var photoURL: URL?
     var videoURL: URL?
+    /// Optional so previews and rows outside the app's root still render.
+    @Environment(LiveIndexing.self) private var live: LiveIndexing?
 
     var body: some View {
         HStack(alignment: .top, spacing: Spacing.m) {
@@ -92,7 +94,11 @@ struct RecentEntryRow: View {
     private var indexing: some View {
         switch entry.indexingStatus {
         case .pending where tags.isEmpty:
-            StatusLabel("Tagging…", systemImage: "sparkles")
+            if live?.isIndexing(entry) == true {
+                StatusLabel("Tagging…", systemImage: "sparkles")
+            } else {
+                StatusLabel("Tags will follow", systemImage: "clock")
+            }
         case .pending:
             // Tags streaming in: the sparkle says they may still change.
             HStack(spacing: Spacing.xs) {

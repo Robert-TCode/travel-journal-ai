@@ -7,6 +7,7 @@ import SwiftUI
 struct EntryDetailView: View {
     @State private var viewModel: EntryDetailViewModel
     @State private var isRecordingVoice = false
+    @Environment(LiveIndexing.self) private var live: LiveIndexing?
 
     init(route: EntryRoute, dependencies: AppDependencies) {
         _viewModel = State(initialValue: EntryDetailViewModel(route: route, dependencies: dependencies))
@@ -99,8 +100,10 @@ struct EntryDetailView: View {
                     .foregroundStyle(Palette.secondaryInk)
             }
             switch entry.indexingStatus {
-            case .pending:
+            case .pending where live?.isIndexing(entry) == true:
                 StatusLabel("Tagging…", systemImage: "sparkles")
+            case .pending:
+                StatusLabel("Tags will follow", systemImage: "clock")
             case .failed:
                 StatusLabel(entry.indexingFailureText, systemImage: "tag.slash")
             case .done:

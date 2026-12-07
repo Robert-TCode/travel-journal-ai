@@ -29,6 +29,26 @@ private final class PreviewRecordingIndexer: EntryIndexer {
     }
 }
 
+/// Records whether `LiveIndexing` says the entry is being tagged while the model works on it.
+private final class IndexingStateRecorder: EntryIndexer {
+    private let live: LiveIndexing
+    private let result: Result<EntryIndex, any Error>
+    private let seen = Mutex<Bool?>(nil)
+
+    init(live: LiveIndexing, returning result: Result<EntryIndex, any Error>) {
+        self.live = live
+        self.result = result
+    }
+
+    var wasIndexing: Bool? { seen.withLock { $0 } }
+
+    func index(_ entry: Entry, onPartial: @Sendable (EntryIndex) async -> Void) async throws -> EntryIndex {
+        let indexing = await live.isIndexing(entry)
+        seen.withLock { $0 = indexing }
+        return try result.get()
+    }
+}
+
 @Suite("Live indexing")
 struct LiveIndexingTests {
     private let live = LiveIndexing()
@@ -42,6 +62,23 @@ struct LiveIndexingTests {
             repository: repository,
             live: live
         )
+    }
+
+    /// "Tagging…" only while the model runs: an entry left pending waits for a later launch, and says so.
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func saysTaggingOnlyWhileTheModelRuns(modelIsReady: Bool) async {
+        let indexer = IndexingStateRecorder(
+            live: live,
+            returning: modelIsReady ? .success(EntryIndex(tags: ["ramen"], mood: nil)) : .failure(IndexingError.temporarilyUnavailable)
+        )
+        let entry = Entry(tripID: UUID(), text: "Ramen near the station")
+        let sut = coordinator(indexer)
+
+        await sut.enqueue(entry)
+        await sut.waitUntilIdle()
+
+        #expect(indexer.wasIndexing == true)
+        #expect(await !live.isIndexing(entry))
     }
 
     @Test(.timeLimit(.minutes(1)))
