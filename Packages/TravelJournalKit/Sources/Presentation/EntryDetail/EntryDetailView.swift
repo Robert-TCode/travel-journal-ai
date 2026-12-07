@@ -42,7 +42,14 @@ struct EntryDetailView: View {
     private func header(_ entry: Entry) -> some View {
         let urls = viewModel.photoURLs(of: entry)
         let video = viewModel.videoURL(of: entry)
-        if urls.isEmpty && video == nil {
+        if showsTextInHeader(entry) {
+            SkyCard(sky: Sky(entry: entry)) {
+                Text(entry.text)
+                    .font(.dsBody)
+                    .textSelection(.enabled)
+            }
+            .padding(.horizontal, Spacing.l)
+        } else if urls.isEmpty && video == nil {
             SkyCard(sky: Sky(entry: entry)) {
                 Image(systemName: entry.audioName == nil ? "text.quote" : "waveform")
                     .font(.dsDisplay)
@@ -63,9 +70,14 @@ struct EntryDetailView: View {
         }
     }
 
+    /// A note with nothing else to show reads inside its own sky, like its tile in the mosaic, rather than under an empty card.
+    private func showsTextInHeader(_ entry: Entry) -> Bool {
+        entry.photoNames.isEmpty && entry.videoName == nil && entry.audioName == nil && !entry.text.isEmpty
+    }
+
     private func details(_ entry: Entry) -> some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
-            if !entry.text.isEmpty {
+            if !entry.text.isEmpty && !showsTextInHeader(entry) {
                 Text(entry.text)
                     .font(.dsBody)
                     .foregroundStyle(Palette.ink)
@@ -180,15 +192,33 @@ private struct WrappingLayout: Layout {
 }
 
 /// Keeps one player for the screen's life: a new one on every redraw (tags arriving, say) would restart the video.
+/// Sized to the clip's own shape, so a phone-held vertical video has no black bars beside it.
 private struct EntryVideoPlayer: View {
+    let url: URL
     @State private var player: AVPlayer
+    @State private var aspectRatio: CGFloat?
 
     init(url: URL) {
+        self.url = url
         _player = State(initialValue: AVPlayer(url: url))
     }
 
     var body: some View {
         VideoPlayer(player: player)
+            .aspectRatio(aspectRatio, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .opacity(aspectRatio == nil ? 0 : 1)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .task { aspectRatio = await Self.displayedAspectRatio(of: url) ?? 16 / 9 }
             .onDisappear { player.pause() }
+    }
+
+    /// The recorded size turned the way the clip is shown: a portrait video is stored landscape plus a rotation.
+    private static func displayedAspectRatio(of url: URL) async -> CGFloat? {
+        guard let track = try? await AVURLAsset(url: url).loadTracks(withMediaType: .video).first,
+              let (size, transform) = try? await track.load(.naturalSize, .preferredTransform) else { return nil }
+        let shown = size.applying(transform)
+        guard shown.width != 0, shown.height != 0 else { return nil }
+        return abs(shown.width) / abs(shown.height)
     }
 }
