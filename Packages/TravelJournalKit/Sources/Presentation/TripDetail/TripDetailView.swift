@@ -16,6 +16,8 @@ struct TripDetailView: View {
         }
         .toolbarBackground(.hidden, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
+        // Memories scrolled under the back button fade out instead of showing through it.
+        .scrollEdgeEffectStyle(.hard, for: .top)
         .task { await viewModel.observeEntries() }
     }
 
