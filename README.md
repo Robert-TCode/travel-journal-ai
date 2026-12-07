@@ -18,11 +18,18 @@ on-device model quietly tags it, so later you can find it by asking in plain wor
   and given to the model as context. The model only picks from what it sees and what it was given.
 - **On device by default.** Nothing goes to a cloud model unless you ask for it, and the UI says so.
 
+## Capturing a memory
+
+One tap starts each kind of memory. **Photo** and **Video** open the camera straight in that mode: memories are taken
+live, not imported. **Voice note** records one on its own. A photo gets a "Say something about this photo" prompt right
+under it, and what you say is saved with it, so a photo can carry its story without typing. A video needs no prompt:
+its own sound is transcribed. What you take is also copied to your photo library, like the Camera app does.
+
 ## How an entry gets indexed
 
 ```mermaid
 flowchart LR
-    A[Save<br/>note · photo · voice] --> B[(SwiftData<br/>status: pending)]
+    A[Save<br/>note · photo · video · voice] --> B[(SwiftData<br/>status: pending)]
     B --> C[Context from code<br/>place · weather · day phase<br/>nearby landmarks]
     C --> D[On-device model<br/>guided generation]
     D --> E[(Entry<br/>tags · mood · landmark)]
@@ -33,6 +40,9 @@ flowchart LR
   the places MapKit actually found nearby (plus `none`), so the model can't invent one. Mood is only asked for when
   there is a written note.
 - **Voice notes** are transcribed on device with Speech. The audio is the memory; the transcript is for search.
+- **Videos** are tagged from three keyframes and from what is said in them. The sound is read straight from the video
+  and transcribed on device, then given to the model in its own `<video_speech>` block: context for tags, never a
+  source of mood, since other people may be talking.
 - **Errors are translated into a retry policy** in the Domain layer: "the model is busy" leaves the entry pending,
   "this note is too long" or "unsupported language" marks it failed and the UI says why.
 - **Tags stream in live** while you stay on the screen. Partial results live in memory only; the store is written
@@ -79,8 +89,8 @@ does without.
 ## Ask about this memory
 
 Some questions need world knowledge the on-device model doesn't have: "why is this ice cream black?" about a photo at
-Owakudani. On a memory's screen you can ask Claude. It gets the memory in words (note, voice transcript, place,
-landmark, date and the photo's tags), never the photo, and answers in a few sentences about the place or dish. The
+Owakudani. On a memory's screen you can ask Claude. It gets the memory in words (note, voice transcript, what is said in
+its video, place, landmark, date and the photo's tags), never the photo, and answers in a few sentences about the place or dish. The
 answer appears under the photo, marked as Claude's. **Save to trip** keeps it on the memory, still marked, and apart
 from your own words; saved answers are not indexed, so search only finds what you recorded.
 
@@ -108,6 +118,8 @@ stories: my own journal on the same iPhone. Details, raw tables and what each ru
 | Question | Answer |
 |---|---|
 | How long does indexing a photo take? | ~2 s, ~550 input tokens |
+| And a video? | ~4.7 s for three frames and its speech, ~1,280 input tokens (two short clips) |
+| How long does transcribing a video's speech take? | ~350 ms for a 10-word clip, on device |
 | Does the model get the mood right without a note? | 10/20 when asked. 20/20 once mood is simply not asked for |
 | Does telling it "name things only when sure" stop invented names? | No. It can't tell when it's sure |
 | Does writing tags in English help search? | Yes, the one clear gain: labels in Japanese became searchable words |
@@ -130,7 +142,9 @@ stories: my own journal on the same iPhone. Details, raw tables and what each ru
 - [x] Live tags while you watch
 - [x] Search across memories (Core Spotlight, local RAG), with an on-device eval
 - [x] Trip screen with a story, on device or by Claude through a key-holding relay
-- [ ] Editable tags, trip mosaic
+- [x] Trip mosaic
+- [x] Videos: keyframes and on-device transcription of their speech
+- [ ] Editable tags
 - [x] "Ask about this memory" with Claude, and a switch between on-device and Claude
 - [ ] Evaluation across models
 
@@ -140,7 +154,7 @@ stories: my own journal on the same iPhone. Details, raw tables and what each ru
 TravelJournal/                 App target: composition root, Debug-only eval runners
 Packages/TravelJournalKit/
   Sources/Domain/              Entities, use cases, protocols. No Apple data frameworks
-  Sources/DataLayer/           SwiftData, location, weather, MapKit, Speech, Foundation Models
+  Sources/DataLayer/           SwiftData, location, weather, MapKit, Speech, Photos, Foundation Models, Claude
   Sources/Presentation/        SwiftUI views and view models
   Tests/                       Swift Testing suites per layer
 Packages/DesignSystem/         Tokens and components ("sky by hour" colours)
@@ -171,7 +185,7 @@ xcodebuild test -project TravelJournal.xcodeproj -scheme TravelJournal -destinat
 
 ## Privacy
 
-Indexing, search and on-device stories run on the phone. No API keys ship in the app. Entries are in the phone's Spotlight index, so they also show up in the system search, on the phone only.
+Indexing, search and on-device stories run on the phone, and so does transcription of voice notes and videos. No API keys ship in the app. Entries are in the phone's Spotlight index, so they also show up in the system search, on the phone only.
 Photos and videos taken in the app are also copied to your photo library, like the Camera app does. The app asks for add-only access: it can put photos in the library but never read it.
 
 What does leave the phone when you save an entry, only if location is allowed and there is a network:
