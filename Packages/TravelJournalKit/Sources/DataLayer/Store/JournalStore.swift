@@ -18,8 +18,8 @@ public struct JournalStore: Sendable {
     }
 
     init(container: ModelContainer) {
-        entries = SwiftDataEntryRepository(container: container)
-        trips = SwiftDataTripRepository(container: container)
-        stories = SwiftDataTripStoryRepository(container: container)
+        entries = SwiftDataEntryRepository(modelContainer: container)
+        trips = SwiftDataTripRepository(modelContainer: container)
+        stories = SwiftDataTripStoryRepository(modelContainer: container)
     }
 }

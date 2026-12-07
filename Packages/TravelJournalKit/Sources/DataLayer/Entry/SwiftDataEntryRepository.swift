@@ -4,25 +4,21 @@ import SwiftData
 
 /// All writes go through this actor, so it notifies observers itself
 /// instead of watching the store for changes made elsewhere.
+@ModelActor
 public actor SwiftDataEntryRepository: EntryRepository {
-    private let context: ModelContext
     /// A nil trip ID observes every trip.
     private var observers: [UUID: (tripID: UUID?, continuation: AsyncStream<[Entry]>.Continuation)] = [:]
-
-    init(container: ModelContainer) {
-        context = ModelContext(container)
-    }
 
     public func save(_ entry: Entry) throws {
         let id = entry.id
         var descriptor = FetchDescriptor<EntryRecord>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
-        if let record = try context.fetch(descriptor).first {
+        if let record = try modelContext.fetch(descriptor).first {
             record.update(from: entry)
         } else {
-            context.insert(EntryRecord(entry))
+            modelContext.insert(EntryRecord(entry))
         }
-        try context.save()
+        try modelContext.save()
 
         for observer in observers.values where observer.tripID == nil || observer.tripID == entry.tripID {
             observer.continuation.yield((try? entries(in: observer.tripID)) ?? [])
@@ -55,7 +51,7 @@ public actor SwiftDataEntryRepository: EntryRepository {
             predicate: #Predicate { $0.indexingStatus == pending },
             sortBy: [SortDescriptor(\.createdAt)]
         )
-        return try context.fetch(descriptor).map(\.entry)
+        return try modelContext.fetch(descriptor).map(\.entry)
     }
 
     private func entries(in tripID: UUID?) throws -> [Entry] {
@@ -63,7 +59,7 @@ public actor SwiftDataEntryRepository: EntryRepository {
         if let tripID {
             descriptor.predicate = #Predicate { $0.tripID == tripID }
         }
-        return try context.fetch(descriptor).map(\.entry)
+        return try modelContext.fetch(descriptor).map(\.entry)
     }
 
     private func removeObserver(_ id: UUID) {

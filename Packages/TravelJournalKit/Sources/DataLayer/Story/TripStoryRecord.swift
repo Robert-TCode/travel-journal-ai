@@ -48,12 +48,8 @@ final class TripStoryRecord {
     }
 }
 
+@ModelActor
 public actor SwiftDataTripStoryRepository: TripStoryRepository {
-    private let context: ModelContext
-
-    init(container: ModelContainer) {
-        context = ModelContext(container)
-    }
 
     public func story(forTrip tripID: UUID) throws -> TripStory? {
         try record(forTrip: tripID)?.story
@@ -63,14 +59,14 @@ public actor SwiftDataTripStoryRepository: TripStoryRepository {
         if let record = try record(forTrip: story.tripID) {
             record.update(from: story)
         } else {
-            context.insert(TripStoryRecord(story))
+            modelContext.insert(TripStoryRecord(story))
         }
-        try context.save()
+        try modelContext.save()
     }
 
     private func record(forTrip tripID: UUID) throws -> TripStoryRecord? {
         var descriptor = FetchDescriptor<TripStoryRecord>(predicate: #Predicate { $0.tripID == tripID })
         descriptor.fetchLimit = 1
-        return try context.fetch(descriptor).first
+        return try modelContext.fetch(descriptor).first
     }
 }

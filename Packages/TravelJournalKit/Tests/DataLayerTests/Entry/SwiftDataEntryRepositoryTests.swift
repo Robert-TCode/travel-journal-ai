@@ -84,9 +84,9 @@ struct SwiftDataEntryRepositoryTests {
     @Test func anotherRepositoryOnTheSameStoreSeesSavedEntries() async throws {
         let container = try ModelContainer(for: EntryRecord.self, TripRecord.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let entry = Entry(tripID: tripID, text: "Saved before relaunch")
-        try await SwiftDataEntryRepository(container: container).save(entry)
+        try await SwiftDataEntryRepository(modelContainer: container).save(entry)
 
-        var updates = await SwiftDataEntryRepository(container: container).entryUpdates(tripID: tripID).makeAsyncIterator()
+        var updates = await SwiftDataEntryRepository(modelContainer: container).entryUpdates(tripID: tripID).makeAsyncIterator()
 
         #expect(await updates.next() == [entry])
     }
