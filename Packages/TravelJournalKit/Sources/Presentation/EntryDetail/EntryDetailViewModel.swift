@@ -13,10 +13,55 @@ final class EntryDetailViewModel {
     let voice: VoiceRecording
     private(set) var attachFailed = false
 
+    /// Read once: the switch is flipped on the Trips screen, before a memory opens.
+    let canAsk: Bool
+    var question = ""
+    private(set) var isAsking = false
+    /// The latest answer, until the user saves it or asks again.
+    private(set) var answer: SavedAnswer?
+    private(set) var askFailure: MemoryAnswerError?
+    private(set) var saveAnswerFailed = false
+
     init(route: EntryRoute, dependencies: AppDependencies) {
         self.route = route
         self.dependencies = dependencies
         voice = VoiceRecording(recorder: dependencies.recorder)
+        canAsk = dependencies.answerer != nil && dependencies.cloudSwitch.usesCloud
+    }
+
+    func ask() async {
+        let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard canAsk, !isAsking, !question.isEmpty, let entry, let answerer = dependencies.answerer else { return }
+        isAsking = true
+        askFailure = nil
+        answer = nil
+        defer { isAsking = false }
+        let tripName = try? await dependencies.trips.trip(withID: route.tripID)?.name
+        do {
+            answer = SavedAnswer(question: question, text: try await answerer.answer(question, about: entry, inTrip: tripName))
+        } catch let failure as MemoryAnswerError {
+            askFailure = failure
+        } catch {
+            askFailure = .unexpected
+        }
+    }
+
+    /// Indexing saves its own copy of the entry when it finishes, which would drop an answer saved meanwhile.
+    var canSaveAnswer: Bool {
+        answer != nil && entry?.indexingStatus != .pending
+    }
+
+    func saveAnswer() async {
+        guard canSaveAnswer, let answer, var entry else { return }
+        saveAnswerFailed = false
+        entry.savedAnswers.append(answer)
+        do {
+            try await dependencies.entries.save(entry)
+            self.answer = nil
+            question = ""
+        } catch {
+            saveAnswerFailed = true
+        }
     }
 
     /// One recording per memory, as in Capture.

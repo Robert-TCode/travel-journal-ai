@@ -113,6 +113,13 @@ struct EntryDetailView: View {
                 Button("Add a voice note", systemImage: "mic.badge.plus") { isRecordingVoice = true }
                     .buttonStyle(.dsSecondary)
             }
+            ForEach(Array(entry.savedAnswers.enumerated()), id: \.offset) { _, saved in
+                AnswerCard(answer: saved, label: "Saved from Claude · \(saved.createdAt.formatted(.dateTime.day().month(.abbreviated)))")
+            }
+            if viewModel.canAsk {
+                AskSection(viewModel: viewModel)
+                    .padding(.top, Spacing.s)
+            }
             if viewModel.attachFailed {
                 StatusLabel("Couldn't add the voice note. Try again.", systemImage: "exclamationmark.triangle")
             } else if viewModel.voice.tooShort {

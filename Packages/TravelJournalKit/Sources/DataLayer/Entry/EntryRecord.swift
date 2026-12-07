@@ -26,6 +26,10 @@ final class EntryRecord {
     var categories: [String]?
     var indexingStatus: String
     var indexingFailure: String?
+    /// Parallel arrays, one element per saved answer; optional so stores written before answers existed still open.
+    var savedAnswerQuestions: [String]?
+    var savedAnswerTexts: [String]?
+    var savedAnswerDates: [Date]?
 
     init(_ entry: Entry) {
         id = entry.id
@@ -55,6 +59,9 @@ final class EntryRecord {
         categories = entry.categories.map(\.rawValue)
         indexingStatus = entry.indexingStatus.rawValue
         indexingFailure = entry.indexingFailure?.rawValue
+        savedAnswerQuestions = entry.savedAnswers.map(\.question)
+        savedAnswerTexts = entry.savedAnswers.map(\.text)
+        savedAnswerDates = entry.savedAnswers.map(\.createdAt)
     }
 
     var entry: Entry {
@@ -79,7 +86,18 @@ final class EntryRecord {
             tags: tags,
             categories: (categories ?? []).compactMap(EntryCategory.init(rawValue:)),
             indexingStatus: Entry.IndexingStatus(rawValue: indexingStatus) ?? .pending,
-            indexingFailure: indexingFailure.flatMap(IndexingFailure.init(rawValue:))
+            indexingFailure: indexingFailure.flatMap(IndexingFailure.init(rawValue:)),
+            savedAnswers: savedAnswers
         )
+    }
+
+    private var savedAnswers: [SavedAnswer] {
+        let questions = savedAnswerQuestions ?? []
+        let texts = savedAnswerTexts ?? []
+        let dates = savedAnswerDates ?? []
+        return questions.indices.compactMap { index in
+            guard texts.indices.contains(index), dates.indices.contains(index) else { return nil }
+            return SavedAnswer(question: questions[index], text: texts[index], createdAt: dates[index])
+        }
     }
 }

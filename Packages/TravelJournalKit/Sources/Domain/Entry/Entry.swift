@@ -35,6 +35,8 @@ public struct Entry: Sendable, Equatable, Identifiable {
     public var indexingStatus: IndexingStatus
     /// Set only when `indexingStatus` is `.failed`.
     public var indexingFailure: IndexingFailure?
+    /// Cloud answers the user kept, oldest first.
+    public var savedAnswers: [SavedAnswer]
 
     public init(
         id: UUID = UUID(),
@@ -55,7 +57,8 @@ public struct Entry: Sendable, Equatable, Identifiable {
         tags: [String] = [],
         categories: [EntryCategory] = [],
         indexingStatus: IndexingStatus = .pending,
-        indexingFailure: IndexingFailure? = nil
+        indexingFailure: IndexingFailure? = nil,
+        savedAnswers: [SavedAnswer] = []
     ) {
         self.id = id
         self.tripID = tripID
@@ -76,6 +79,7 @@ public struct Entry: Sendable, Equatable, Identifiable {
         self.categories = categories
         self.indexingStatus = indexingStatus
         self.indexingFailure = indexingFailure
+        self.savedAnswers = savedAnswers
     }
 
     /// Where the silent, after-save indexing stands. Persisted, so pending work survives an app restart.

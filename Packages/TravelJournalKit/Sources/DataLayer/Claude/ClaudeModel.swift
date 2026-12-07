@@ -19,11 +19,13 @@ public enum ClaudeModel {
 /// Everything that can run on Claude, sharing one model, so the app target never imports the Claude package.
 public struct ClaudeServices: Sendable {
     public let storyWriter: ClaudeTripStoryWriter
+    public let answerer: ClaudeMemoryAnswerer
     public let searcher: FoundationModelsMemorySearcher
 
     public init(relay: URL, appToken: String) {
         let model = ClaudeModel.make(relay: relay, appToken: appToken)
         storyWriter = ClaudeTripStoryWriter(model: model)
+        answerer = ClaudeMemoryAnswerer(model: model)
         searcher = .claude(model)
     }
 }

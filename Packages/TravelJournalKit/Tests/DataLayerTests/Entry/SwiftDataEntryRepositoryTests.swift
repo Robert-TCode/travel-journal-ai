@@ -53,7 +53,11 @@ struct SwiftDataEntryRepositoryTests {
             landmark: "Owakudani",
             tags: ["ice cream", "happy"],
             categories: [.dessert, .view],
-            indexingStatus: .done
+            indexingStatus: .done,
+            savedAnswers: [
+                SavedAnswer(question: "Why is it black?", text: "Volcanic charcoal.", createdAt: Date(timeIntervalSince1970: 1_000)),
+                SavedAnswer(question: "Is it sweet?", text: "Mildly.", createdAt: Date(timeIntervalSince1970: 2_000)),
+            ]
         )
         try await sut.save(entry)
 

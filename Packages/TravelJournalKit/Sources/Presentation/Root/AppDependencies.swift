@@ -14,6 +14,8 @@ public struct AppDependencies: Sendable {
     let searcher: any MemorySearcher
     let stories: TripStoryService
     let cloudSwitch: any CloudModelSwitch
+    /// Nil when no cloud model is configured: asking about a memory needs one.
+    let answerer: (any MemoryAnswerer)?
 
     public init(
         availability: any AIModelAvailabilityService,
@@ -27,7 +29,8 @@ public struct AppDependencies: Sendable {
         liveIndexing: LiveIndexing,
         searcher: any MemorySearcher,
         stories: TripStoryService,
-        cloudSwitch: any CloudModelSwitch = OnDeviceOnly()
+        cloudSwitch: any CloudModelSwitch = OnDeviceOnly(),
+        answerer: (any MemoryAnswerer)? = nil
     ) {
         self.availability = availability
         self.entries = entries
@@ -41,5 +44,6 @@ public struct AppDependencies: Sendable {
         self.searcher = searcher
         self.stories = stories
         self.cloudSwitch = cloudSwitch
+        self.answerer = answerer
     }
 }

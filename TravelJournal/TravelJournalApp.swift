@@ -52,7 +52,8 @@ struct TravelJournalApp: App {
                 writer: RoutedTripStoryWriter(onDevice: FoundationModelsTripStoryWriter(), cloud: claude?.storyWriter, cloudSwitch: cloudSwitch),
                 repository: store.stories
             ),
-            cloudSwitch: cloudSwitch
+            cloudSwitch: cloudSwitch,
+            answerer: claude?.answerer
         )
     }
 
