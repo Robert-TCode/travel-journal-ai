@@ -32,7 +32,10 @@ struct SearchResultsView: View {
                                 .font(.dsMeta)
                                 .foregroundStyle(Palette.secondaryInk)
                         }
-                        RecentEntryRow(entry: result.entry, photoURL: photoURL(result.entry), videoURL: videoURL(result.entry))
+                        NavigationLink(value: EntryRoute(result.entry)) {
+                            RecentEntryRow(entry: result.entry, photoURL: photoURL(result.entry), videoURL: videoURL(result.entry))
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }

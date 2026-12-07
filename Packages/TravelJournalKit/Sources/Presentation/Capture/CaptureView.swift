@@ -4,10 +4,12 @@ import SwiftUI
 
 /// Chooses between starting a trip and capturing into the ongoing one, and owns the trip-level actions.
 struct CaptureView: View {
+    private let dependencies: AppDependencies
     @State private var viewModel: CaptureViewModel
     @State private var isConfirmingEnd = false
 
     init(dependencies: AppDependencies) {
+        self.dependencies = dependencies
         _viewModel = State(initialValue: CaptureViewModel(dependencies: dependencies))
     }
 
@@ -17,6 +19,9 @@ struct CaptureView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .dsScreenBackground()
                 .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: EntryRoute.self) { route in
+                    EntryDetailView(route: route, dependencies: dependencies)
+                }
                 .confirmationDialog(
                     "End \(viewModel.ongoingTrip?.name ?? "this trip")?",
                     isPresented: $isConfirmingEnd,

@@ -35,7 +35,7 @@ struct MosaicView: View {
     }
 
     private func tile(_ tile: MosaicTile) -> some View {
-        NavigationLink(value: EntryRoute(entryID: tile.id, tripID: tile.entry.tripID)) {
+        NavigationLink(value: EntryRoute(tile.entry)) {
             MosaicTileView(tile: tile, photoURL: photoURL(tile.entry), videoURL: videoURL(tile.entry))
         }
         .buttonStyle(.plain)
@@ -215,4 +215,13 @@ struct VideoStillFill: View {
 struct EntryRoute: Hashable {
     let entryID: UUID
     let tripID: UUID
+
+    init(entryID: UUID, tripID: UUID) {
+        self.entryID = entryID
+        self.tripID = tripID
+    }
+
+    init(_ entry: Entry) {
+        self.init(entryID: entry.id, tripID: entry.tripID)
+    }
 }

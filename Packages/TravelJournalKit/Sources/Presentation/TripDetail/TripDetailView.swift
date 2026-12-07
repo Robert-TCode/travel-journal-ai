@@ -72,7 +72,10 @@ private struct StorySection: View {
                         Text(item.highlight.caption)
                             .font(.dsMeta)
                             .foregroundStyle(Palette.secondaryInk)
-                        RecentEntryRow(entry: item.entry, photoURL: viewModel.photoURL(for: item.entry), videoURL: viewModel.videoURL(for: item.entry))
+                        NavigationLink(value: EntryRoute(item.entry)) {
+                            RecentEntryRow(entry: item.entry, photoURL: viewModel.photoURL(for: item.entry), videoURL: viewModel.videoURL(for: item.entry))
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             } else {

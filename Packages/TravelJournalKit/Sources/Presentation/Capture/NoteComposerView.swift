@@ -125,7 +125,10 @@ struct NoteComposerView: View {
         VStack(alignment: .leading, spacing: Spacing.s) {
             SectionHeader("Recent")
             ForEach(viewModel.recentEntries) { entry in
-                RecentEntryRow(entry: viewModel.displayed(entry), photoURL: viewModel.photoURL(for: entry), videoURL: viewModel.videoURL(for: entry))
+                NavigationLink(value: EntryRoute(entry)) {
+                    RecentEntryRow(entry: viewModel.displayed(entry), photoURL: viewModel.photoURL(for: entry), videoURL: viewModel.videoURL(for: entry))
+                }
+                .buttonStyle(.plain)
             }
         }
     }
