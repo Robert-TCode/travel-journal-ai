@@ -46,6 +46,7 @@ struct TravelJournalApp: App {
             context: context,
             media: media,
             recorder: AudioFileVoiceRecorder(),
+            cameraRoll: PhotoLibraryCameraRoll(),
             liveIndexing: liveIndexing,
             searcher: RoutedMemorySearcher(onDevice: FoundationModelsMemorySearcher(), cloud: claude?.searcher, cloudSwitch: cloudSwitch),
             stories: TripStoryService(

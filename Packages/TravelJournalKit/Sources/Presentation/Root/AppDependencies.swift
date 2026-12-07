@@ -10,6 +10,8 @@ public struct AppDependencies: Sendable {
     let context: any EntryContextProvider
     let media: any MediaStore
     let recorder: any VoiceRecorder
+    /// Nil keeps captures only in the app (previews, tests).
+    let cameraRoll: (any CameraRoll)?
     let liveIndexing: LiveIndexing
     let searcher: any MemorySearcher
     let stories: TripStoryService
@@ -26,6 +28,7 @@ public struct AppDependencies: Sendable {
         context: any EntryContextProvider,
         media: any MediaStore,
         recorder: any VoiceRecorder,
+        cameraRoll: (any CameraRoll)? = nil,
         liveIndexing: LiveIndexing,
         searcher: any MemorySearcher,
         stories: TripStoryService,
@@ -40,6 +43,7 @@ public struct AppDependencies: Sendable {
         self.context = context
         self.media = media
         self.recorder = recorder
+        self.cameraRoll = cameraRoll
         self.liveIndexing = liveIndexing
         self.searcher = searcher
         self.stories = stories

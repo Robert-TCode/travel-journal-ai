@@ -219,6 +219,19 @@ struct CaptureViewModelSaveTests {
 @Suite("CaptureViewModel photos")
 struct CaptureViewModelPhotoTests {
     @Test(.timeLimit(.minutes(1)))
+    func takenPhotosAndVideosAlsoGoToThePhotoLibrary() async {
+        let cameraRoll = SpyCameraRoll()
+        let sut = makeSUT(cameraRoll: cameraRoll)
+        let video = URL.temporaryDirectory.appending(path: "clip.mov")
+
+        await sut.addPhoto(Data("photo".utf8))
+        await sut.addVideo(at: video)
+
+        #expect(cameraRoll.photos == [Data("photo".utf8)])
+        #expect(cameraRoll.videos == [video])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aPhotoAloneCanBeSaved() async {
         let repository = MockEntryRepository()
         let media = MockMediaStore()
@@ -547,7 +560,8 @@ private func makeSUT(
     indexingQueue: any IndexingQueue = MockIndexingQueue(),
     context: any EntryContextProvider = StubContextProvider(),
     media: any MediaStore = MockMediaStore(),
-    recorder: any VoiceRecorder = MockVoiceRecorder()
+    recorder: any VoiceRecorder = MockVoiceRecorder(),
+    cameraRoll: (any CameraRoll)? = nil
 ) -> CaptureViewModel {
     CaptureViewModel(dependencies: AppDependencies(
         availability: availability,
@@ -558,6 +572,7 @@ private func makeSUT(
         context: context,
         media: media,
         recorder: recorder,
+        cameraRoll: cameraRoll,
         liveIndexing: LiveIndexing(),
         searcher: StubMemorySearcher(),
         stories: .stub()

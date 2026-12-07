@@ -9,7 +9,7 @@ struct PendingPhoto: Identifiable {
     let thumbnail: UIImage?
 }
 
-/// A picked or recorded video, still in a temporary file until the entry is saved.
+/// A recorded video, still in a temporary file until the entry is saved.
 struct PendingVideo: Identifiable {
     let id = UUID()
     let url: URL
@@ -88,7 +88,9 @@ final class CaptureViewModel {
         entry.videoName.map(dependencies.media.videoURL(named:))
     }
 
+    /// Every photo comes from the camera, so it also goes to the photo library, even if the memory is never saved.
     func addPhoto(_ data: Data) async {
+        await dependencies.cameraRoll?.savePhoto(data)
         let thumbnail = await UIImage(data: data)?.byPreparingThumbnail(ofSize: CGSize(width: 240, height: 240))
         pendingPhotos.append(PendingPhoto(data: data, thumbnail: thumbnail))
         didSave = false
@@ -98,8 +100,9 @@ final class CaptureViewModel {
         pendingPhotos.removeAll { $0.id == photo.id }
     }
 
-    /// A second video replaces the first: an entry holds one.
+    /// A second video replaces the first: an entry holds one. Like a photo, it also goes to the photo library.
     func addVideo(at url: URL) async {
+        await dependencies.cameraRoll?.saveVideo(at: url)
         if let previous = pendingVideo {
             try? FileManager.default.removeItem(at: previous.url)
         }
