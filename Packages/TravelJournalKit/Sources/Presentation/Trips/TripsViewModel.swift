@@ -81,6 +81,10 @@ final class TripsViewModel {
         entry.photoNames.first.map(dependencies.media.photoURL(named:))
     }
 
+    func videoURL(for entry: Entry) -> URL? {
+        entry.videoName.map(dependencies.media.videoURL(named:))
+    }
+
     private func refresh() {
         summaries = TripSummary.summaries(of: trips, entries: entries)
         skies = Dictionary(grouping: entries, by: \.tripID).mapValues { Sky.dominant(in: $0) }

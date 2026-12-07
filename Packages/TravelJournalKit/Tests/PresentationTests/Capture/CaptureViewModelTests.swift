@@ -474,6 +474,46 @@ struct CaptureViewModelVoiceTests {
         #expect(media.deletedPhotos.contains("voice.m4a"))
         #expect(sut.pendingVoiceNote != nil)
     }
+
+    /// Save while still talking: the recording is finished and kept with the photo, not dropped.
+    @Test(.timeLimit(.minutes(1)))
+    func savingMidRecordingKeepsTheVoiceNoteWithThePhoto() async {
+        let repository = MockEntryRepository()
+        let (sut, _, observing) = await makeSUTWithOngoingTrip(entries: repository)
+        defer { observing.cancel() }
+        await sut.addPhoto(Data("photo".utf8))
+
+        await sut.voice.start()
+        await sut.save()
+
+        #expect(repository.savedEntries.count == 1)
+        #expect(repository.savedEntries.first?.audioName == "voice.m4a")
+        #expect(!sut.voice.isRecording)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func theVoicePromptNamesWhatWasPicked() async {
+        let (sut, _, observing) = await makeSUTWithOngoingTrip()
+        defer { observing.cancel() }
+
+        await sut.addPhoto(Data("photo".utf8))
+        #expect(sut.pendingSubject == "photo")
+        await sut.addPhoto(Data("another".utf8))
+        #expect(sut.pendingSubject == "photos")
+    }
+
+    /// A video already holds what was said, and indexing transcribes it; asking for more would be noise.
+    @Test(.timeLimit(.minutes(1)))
+    func onlyPhotosGetTheVoicePrompt() async {
+        let (sut, _, observing) = await makeSUTWithOngoingTrip()
+        defer { observing.cancel() }
+
+        await sut.addVideo(at: URL.temporaryDirectory.appending(path: "clip.mov"))
+        #expect(!sut.offersVoicePrompt)
+
+        await sut.addPhoto(Data("photo".utf8))
+        #expect(sut.offersVoicePrompt)
+    }
 }
 
 @MainActor

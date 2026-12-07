@@ -37,13 +37,14 @@ struct NoteComposerView: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .animation(.default, value: sky)
+        // Leaving mid-sentence keeps what was said with the photo rather than dropping it.
+        .onDisappear {
+            if viewModel.voice.isRecording && viewModel.hasPendingVisuals {
+                Task { await viewModel.finishRecording() }
+            }
+        }
         .sheet(isPresented: $isRecordingVoice) {
-            VoiceRecorderView(
-                recording: viewModel.voice,
-                hint: viewModel.hasPendingVisuals
-                    ? "It's saved with your photo and transcribed on your iPhone."
-                    : "Speak freely. It's saved as audio and transcribed on your iPhone."
-            ) {
+            VoiceRecorderView(recording: viewModel.voice) {
                 await viewModel.finishRecording()
             }
                 .presentationDetents([.medium])
@@ -73,12 +74,16 @@ struct NoteComposerView: View {
                     onRemoveVoiceNote: viewModel.removeVoiceNote
                 )
             }
+            if viewModel.offersVoicePrompt {
+                InlineVoiceNote(voice: viewModel.voice, subject: viewModel.pendingSubject) {
+                    await viewModel.finishRecording()
+                }
+            }
             HStack(spacing: Spacing.s) {
                 CaptureActionButtons(
                     onPhoto: { data in await viewModel.addPhoto(data) },
                     onVideo: { url in await viewModel.addVideo(at: url) },
-                    onVoice: { isRecordingVoice = true },
-                    voiceJoinsMedia: viewModel.hasPendingVisuals
+                    onVoice: viewModel.hasPendingVisuals ? nil : { isRecordingVoice = true }
                 )
                 Spacer()
                 saveButton
@@ -109,7 +114,7 @@ struct NoteComposerView: View {
     private var saveStatus: some View {
         if viewModel.didSave {
             StatusLabel("Saved. Tags will follow.", systemImage: "checkmark.circle")
-        } else if viewModel.voice.tooShort {
+        } else if viewModel.voice.tooShort && !viewModel.hasPendingVisuals {
             StatusLabel("Too short to save. Speak a little longer.", systemImage: "waveform.slash")
         } else if viewModel.saveFailed {
             StatusLabel("Couldn't save. Try again.", systemImage: "exclamationmark.triangle")
@@ -120,7 +125,7 @@ struct NoteComposerView: View {
         VStack(alignment: .leading, spacing: Spacing.s) {
             SectionHeader("Recent")
             ForEach(viewModel.recentEntries) { entry in
-                RecentEntryRow(entry: viewModel.displayed(entry), photoURL: viewModel.photoURL(for: entry))
+                RecentEntryRow(entry: viewModel.displayed(entry), photoURL: viewModel.photoURL(for: entry), videoURL: viewModel.videoURL(for: entry))
             }
         }
     }

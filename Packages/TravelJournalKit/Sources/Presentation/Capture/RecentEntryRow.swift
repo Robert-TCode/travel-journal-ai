@@ -6,11 +6,21 @@ import SwiftUI
 struct RecentEntryRow: View {
     let entry: Entry
     var photoURL: URL?
+    var videoURL: URL?
 
     var body: some View {
         HStack(alignment: .top, spacing: Spacing.m) {
             if let photoURL {
                 PhotoThumbnail(url: photoURL)
+            } else if let videoURL {
+                VideoStillFill(url: videoURL)
+                    .frame(width: PhotoThumbnail.defaultSize, height: PhotoThumbnail.defaultSize)
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.thumbnail, style: .continuous))
+                    .overlay {
+                        Image(systemName: "play.fill")
+                            .foregroundStyle(.white)
+                            .shadow(radius: 2)
+                    }
             } else {
                 let sky = Sky(entry: entry)
                 SkyThumbnail(sky: sky, size: PhotoThumbnail.defaultSize)

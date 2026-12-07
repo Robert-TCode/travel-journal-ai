@@ -7,9 +7,8 @@ import SwiftUI
 struct CaptureActionButtons: View {
     let onPhoto: (Data) async -> Void
     let onVideo: (URL) async -> Void
-    let onVoice: () -> Void
-    /// With media in the composer, the voice note is recorded for it rather than as an entry of its own.
-    var voiceJoinsMedia = false
+    /// Nil hides the button: with media in the composer, the inline prompt under it records the voice note instead.
+    let onVoice: (() -> Void)?
 
     @State private var isShowingCamera = false
     @State private var selection: [PhotosPickerItem] = []
@@ -22,11 +21,9 @@ struct CaptureActionButtons: View {
             PhotosPicker(selection: $selection, maxSelectionCount: 4, matching: .any(of: [.images, .videos])) {
                 Label("Photos and videos", systemImage: "photo.on.rectangle")
             }
-            Button(
-                voiceJoinsMedia ? "Add a voice note to this memory" : "Voice note",
-                systemImage: voiceJoinsMedia ? "mic.badge.plus" : "mic",
-                action: onVoice
-            )
+            if let onVoice {
+                Button("Voice note", systemImage: "mic", action: onVoice)
+            }
         }
         .buttonStyle(.dsIconAction)
         .fullScreenCover(isPresented: $isShowingCamera) {

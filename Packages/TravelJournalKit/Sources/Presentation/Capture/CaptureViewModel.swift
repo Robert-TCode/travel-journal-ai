@@ -61,6 +61,16 @@ final class CaptureViewModel {
         !pendingPhotos.isEmpty || pendingVideo != nil
     }
 
+    /// A photo is silent, so it gets a voice prompt; a video already records what was said, and indexing transcribes it.
+    var offersVoicePrompt: Bool {
+        !pendingPhotos.isEmpty && pendingVoiceNote == nil
+    }
+
+    /// What the inline voice prompt calls the photos it describes.
+    var pendingSubject: String {
+        pendingPhotos.count > 1 ? "photos" : "photo"
+    }
+
     private var hasText: Bool {
         !noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -72,6 +82,10 @@ final class CaptureViewModel {
 
     func photoURL(for entry: Entry) -> URL? {
         entry.photoNames.first.map(dependencies.media.photoURL(named:))
+    }
+
+    func videoURL(for entry: Entry) -> URL? {
+        entry.videoName.map(dependencies.media.videoURL(named:))
     }
 
     func addPhoto(_ data: Data) async {
@@ -194,7 +208,11 @@ final class CaptureViewModel {
     }
 
     /// The screen never waits for indexing, and may disappear while it runs.
+    /// Saving mid-recording keeps the recording: tapping Save is the natural way to say "that's it".
     func save() async {
+        if voice.isRecording && hasPendingVisuals {
+            await finishRecording()
+        }
         guard canSave, let tripID = ongoingTrip?.id else { return }
         isSaving = true
         didSave = false

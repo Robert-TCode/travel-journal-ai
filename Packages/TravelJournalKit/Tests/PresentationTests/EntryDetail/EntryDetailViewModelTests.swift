@@ -66,6 +66,14 @@ struct EntryDetailViewModelTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func aVideoOffersNoVoiceNote() async {
+        let (sut, observing) = await makeSUT(showing: Entry(tripID: UUID(), text: "", videoName: "clip.mov", indexingStatus: .done))
+        defer { observing.cancel() }
+
+        #expect(!sut.canAddVoiceNote)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aFailedSaveDeletesTheStoredCopyAndSaysSo() async {
         let failing = MockEntryRepository(failing: true)
         let (sut, observing) = await makeSUT(showing: photo, entries: failing)

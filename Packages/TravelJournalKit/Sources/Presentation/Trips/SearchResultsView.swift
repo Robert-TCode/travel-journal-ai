@@ -6,6 +6,7 @@ import SwiftUI
 struct SearchResultsView: View {
     let state: TripsViewModel.SearchState
     let photoURL: (Entry) -> URL?
+    var videoURL: (Entry) -> URL? = { _ in nil }
 
     var body: some View {
         switch state {
@@ -31,7 +32,7 @@ struct SearchResultsView: View {
                                 .font(.dsMeta)
                                 .foregroundStyle(Palette.secondaryInk)
                         }
-                        RecentEntryRow(entry: result.entry, photoURL: photoURL(result.entry))
+                        RecentEntryRow(entry: result.entry, photoURL: photoURL(result.entry), videoURL: videoURL(result.entry))
                     }
                 }
             }

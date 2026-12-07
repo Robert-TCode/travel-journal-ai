@@ -65,8 +65,9 @@ final class EntryDetailViewModel {
     }
 
     /// One recording per memory, as in Capture.
+    /// Not for a video: it already holds what was said, and indexing transcribes it.
     var canAddVoiceNote: Bool {
-        entry.map { $0.audioName == nil } ?? false
+        entry.map { $0.audioName == nil && $0.videoName == nil } ?? false
     }
 
     /// Saved straight onto the memory, then indexed again so its tags and search hear what was said.
