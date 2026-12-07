@@ -33,11 +33,15 @@ public struct FileMediaStore: MediaStore {
         try? FileManager.default.removeItem(at: videoURL(named: name))
     }
 
-    public func storeAudio(movingFrom url: URL) async throws -> String {
+    public func storeAudio(copyingFrom url: URL) async throws -> String {
         try FileManager.default.createDirectory(at: audioDirectory, withIntermediateDirectories: true)
         let name = "\(UUID().uuidString).\(url.pathExtension.isEmpty ? "m4a" : url.pathExtension)"
-        try FileManager.default.moveItem(at: url, to: audioURL(named: name))
+        try FileManager.default.copyItem(at: url, to: audioURL(named: name))
         return name
+    }
+
+    public func deleteAudio(named name: String) async {
+        try? FileManager.default.removeItem(at: audioURL(named: name))
     }
 
     public func audioURL(named name: String) -> URL {

@@ -67,4 +67,11 @@ struct MosaicLayoutTests {
         if case .voice = MosaicTile(Entry(tripID: tripID, text: "", audioName: "a.m4a")) {} else { Issue.record("Expected a voice tile") }
         if case .note = MosaicTile(note(1)) {} else { Issue.record("Expected a note tile") }
     }
+
+    /// The photo hides the recording, so the tile carries a badge; a voice tile already shows it is one.
+    @Test func onlyAPhotoOrVideoWithARecordingWearsTheVoiceBadge() {
+        #expect(MosaicTile(Entry(tripID: tripID, text: "", photoNames: ["p.jpg"], audioName: "a.m4a")).hasVoiceNoteBadge)
+        #expect(!MosaicTile(photo(1)).hasVoiceNoteBadge)
+        #expect(!MosaicTile(Entry(tripID: tripID, text: "", audioName: "a.m4a")).hasVoiceNoteBadge)
+    }
 }

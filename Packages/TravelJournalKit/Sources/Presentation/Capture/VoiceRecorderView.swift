@@ -1,13 +1,16 @@
 import DesignSystem
 import SwiftUI
 
+/// Records in a sheet; what Save does with the recording is up to the screen that opened it.
 struct VoiceRecorderView: View {
-    @Bindable var viewModel: CaptureViewModel
+    let recording: VoiceRecording
+    var hint = "Speak freely. It's saved as audio and transcribed on your iPhone."
+    let onSave: () async -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         Group {
-            if viewModel.microphoneDenied {
+            if recording.microphoneDenied {
                 EmptyStateView(
                     systemImage: "mic.slash",
                     sky: .unknown,
@@ -17,7 +20,7 @@ struct VoiceRecorderView: View {
                     Button("Close") { dismiss() }
                         .buttonStyle(.dsSecondary)
                 }
-            } else if viewModel.recordingFailed {
+            } else if recording.failed {
                 EmptyStateView(
                     systemImage: "mic.badge.xmark",
                     sky: .unknown,
@@ -33,8 +36,8 @@ struct VoiceRecorderView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .dsScreenBackground()
-        .task { await viewModel.startRecording() }
-        .interactiveDismissDisabled(viewModel.recordingStartedAt != nil)
+        .task { await recording.start() }
+        .interactiveDismissDisabled(recording.isRecording)
     }
 
     private var recorder: some View {
@@ -45,16 +48,16 @@ struct VoiceRecorderView: View {
                 .foregroundStyle(Palette.onInk)
                 .frame(width: 72, height: 72)
                 .background(Palette.ink, in: Circle())
-                .symbolEffect(.variableColor.iterative, isActive: viewModel.recordingStartedAt != nil)
+                .symbolEffect(.variableColor.iterative, isActive: recording.isRecording)
             elapsedTime
-            Text("Speak freely. It's saved as audio and transcribed on your iPhone.")
+            Text(hint)
                 .font(.dsMeta)
                 .foregroundStyle(Palette.secondaryInk)
                 .multilineTextAlignment(.center)
             Spacer()
             HStack(spacing: Spacing.m) {
                 Button {
-                    Task { await viewModel.cancelRecording() }
+                    Task { await recording.cancel() }
                     dismiss()
                 } label: {
                     Text("Cancel").frame(maxWidth: .infinity)
@@ -63,14 +66,14 @@ struct VoiceRecorderView: View {
 
                 Button {
                     Task {
-                        await viewModel.finishRecording()
+                        await onSave()
                         dismiss()
                     }
                 } label: {
                     Text("Save").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.dsPrimary)
-                .disabled(viewModel.recordingStartedAt == nil)
+                .disabled(!recording.isRecording)
             }
         }
         .padding(Spacing.xl)
@@ -78,7 +81,7 @@ struct VoiceRecorderView: View {
 
     private var elapsedTime: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let seconds = Int(context.date.timeIntervalSince(viewModel.recordingStartedAt ?? context.date))
+            let seconds = Int(context.date.timeIntervalSince(recording.startedAt ?? context.date))
             Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
                 .font(.dsDisplay.monospacedDigit())
                 .foregroundStyle(Palette.ink)

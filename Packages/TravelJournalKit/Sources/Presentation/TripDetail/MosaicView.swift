@@ -75,6 +75,16 @@ struct MosaicTileView: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .bottomLeading) {
+                if tile.hasVoiceNoteBadge {
+                    Image(systemName: "waveform")
+                        .font(.dsMeta)
+                        .foregroundStyle(.white)
+                        .padding(Spacing.s)
+                        .background(.black.opacity(0.35), in: Circle())
+                        .padding(Spacing.s)
+                }
+            }
             .clipShape(RoundedRectangle(cornerRadius: Radius.field, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: Radius.field, style: .continuous))
             .accessibilityElement(children: .combine)
@@ -143,8 +153,9 @@ struct MosaicTileView: View {
         let entry = tile.entry
         let words = [entry.text, entry.transcript ?? ""].first { !$0.isEmpty } ?? ""
         switch tile {
-        case .video: return words.isEmpty ? "Video" : "Video: \(words)"
-        case .photo: return words.isEmpty ? "Photo" : "Photo: \(words)"
+        case .video, .photo:
+            let kind = (tile.isVideo ? "Video" : "Photo") + (tile.hasVoiceNoteBadge ? " with a voice note" : "")
+            return words.isEmpty ? kind : "\(kind): \(words)"
         case .voice: return words.isEmpty ? "Voice note" : "Voice note: \(words)"
         case .note: return words
         }

@@ -30,7 +30,7 @@ final class MockMediaStore: MediaStore {
         deleted.withLock { $0.append(name) }
     }
 
-    func storeAudio(movingFrom url: URL) async throws -> String {
+    func storeAudio(copyingFrom url: URL) async throws -> String {
         if shouldFail { throw MockRepositoryError() }
         return "voice.m4a"
     }
@@ -49,6 +49,10 @@ final class MockMediaStore: MediaStore {
     }
 
     func deleteVideo(named name: String) async {
+        deleted.withLock { $0.append(name) }
+    }
+
+    func deleteAudio(named name: String) async {
         deleted.withLock { $0.append(name) }
     }
 }

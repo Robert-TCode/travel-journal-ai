@@ -39,7 +39,7 @@ struct PreviewMediaStore: MediaStore {
 
     func deletePhoto(named name: String) async {}
 
-    func storeAudio(movingFrom url: URL) async throws -> String { "preview.m4a" }
+    func storeAudio(copyingFrom url: URL) async throws -> String { "preview.m4a" }
 
     func storeVideo(copyingFrom url: URL) async throws -> String { "preview.mov" }
 
@@ -48,6 +48,7 @@ struct PreviewMediaStore: MediaStore {
     }
 
     func deleteVideo(named name: String) async {}
+    func deleteAudio(named name: String) async {}
 
     func audioURL(named name: String) -> URL {
         URL.temporaryDirectory.appending(path: name)

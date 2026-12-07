@@ -10,10 +10,13 @@ public protocol MediaStore: Sendable {
     /// For photos stored for an entry that then failed to save; best effort.
     func deletePhoto(named name: String) async
 
-    /// Moves a finished recording into the store and returns its file name.
-    func storeAudio(movingFrom url: URL) async throws -> String
+    /// Copies a recording into the store and returns its file name; the original stays, so a failed save can retry.
+    func storeAudio(copyingFrom url: URL) async throws -> String
 
     func audioURL(named name: String) -> URL
+
+    /// For audio stored for an entry that then failed to save; best effort.
+    func deleteAudio(named name: String) async
 
     /// Copies a video into the store and returns its file name; the original stays where it was.
     func storeVideo(copyingFrom url: URL) async throws -> String

@@ -27,6 +27,15 @@ enum MosaicTile: Identifiable, Equatable {
     }
 
     var id: UUID { entry.id }
+    var isVideo: Bool {
+        if case .video = self { true } else { false }
+    }
+
+    /// A photo or video tile hides that the memory also has a recording; the badge tells.
+    var hasVoiceNoteBadge: Bool {
+        isVisual && entry.audioName != nil
+    }
+
     /// Photos and videos are the ones worth the large spot.
     var isVisual: Bool {
         switch self {

@@ -36,15 +36,27 @@ struct FileMediaStoreTests {
         #expect(first != second)
     }
 
-    @Test func movesARecordingIntoTheStore() async throws {
+    /// The original stays so a save that fails can be retried with the same recording.
+    @Test func copiesARecordingIntoTheStore() async throws {
         let sut = FileMediaStore(directory: directory, audioDirectory: audioDirectory)
         let recording = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).m4a")
         try Data("audio".utf8).write(to: recording)
 
-        let name = try await sut.storeAudio(movingFrom: recording)
+        let name = try await sut.storeAudio(copyingFrom: recording)
 
         #expect(name.hasSuffix(".m4a"))
         #expect(try Data(contentsOf: sut.audioURL(named: name)) == Data("audio".utf8))
-        #expect(!FileManager.default.fileExists(atPath: recording.path(percentEncoded: false)))
+        #expect(FileManager.default.fileExists(atPath: recording.path(percentEncoded: false)))
+    }
+
+    @Test func deletesStoredAudio() async throws {
+        let sut = FileMediaStore(directory: directory, audioDirectory: audioDirectory)
+        let recording = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).m4a")
+        try Data("audio".utf8).write(to: recording)
+        let name = try await sut.storeAudio(copyingFrom: recording)
+
+        await sut.deleteAudio(named: name)
+
+        #expect(!FileManager.default.fileExists(atPath: sut.audioURL(named: name).path(percentEncoded: false)))
     }
 }

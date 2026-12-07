@@ -30,6 +30,10 @@ public actor IndexingCoordinator: IndexingQueue {
         append(Task { await addContext(to: entry) })
     }
 
+    public func reindex(_ entry: Entry) {
+        append(Task { entry })
+    }
+
     /// Indexes entries left pending by a previous run. Their context is not refetched:
     /// the moment they were captured has passed, and today's location or weather would be wrong.
     public func resumePendingEntries() async {

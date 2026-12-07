@@ -6,6 +6,7 @@ import SwiftUI
 
 struct EntryDetailView: View {
     @State private var viewModel: EntryDetailViewModel
+    @State private var isRecordingVoice = false
 
     init(route: EntryRoute, dependencies: AppDependencies) {
         _viewModel = State(initialValue: EntryDetailViewModel(route: route, dependencies: dependencies))
@@ -25,6 +26,15 @@ struct EntryDetailView: View {
         .dsScreenBackground()
         .navigationBarTitleDisplayMode(.inline)
         .task { await viewModel.observeEntry() }
+        .sheet(isPresented: $isRecordingVoice) {
+            VoiceRecorderView(
+                recording: viewModel.voice,
+                hint: "It's added to this memory and transcribed on your iPhone."
+            ) {
+                await viewModel.attachVoiceNote()
+            }
+            .presentationDetents([.medium])
+        }
     }
 
     @ViewBuilder
@@ -60,6 +70,9 @@ struct EntryDetailView: View {
                     .foregroundStyle(Palette.ink)
                     .textSelection(.enabled)
             }
+            if let audio = viewModel.audioURL(of: entry) {
+                VoiceNotePlayer(url: audio)
+            }
             if let transcript = entry.transcript, !transcript.isEmpty {
                 Text("“\(transcript)”")
                     .font(.dsBody)
@@ -89,6 +102,15 @@ struct EntryDetailView: View {
                 if !topics.isEmpty {
                     FlowTags(tags: topics)
                 }
+            }
+            if viewModel.canAddVoiceNote {
+                Button("Add a voice note", systemImage: "mic.badge.plus") { isRecordingVoice = true }
+                    .buttonStyle(.dsSecondary)
+            }
+            if viewModel.attachFailed {
+                StatusLabel("Couldn't add the voice note. Try again.", systemImage: "exclamationmark.triangle")
+            } else if viewModel.voice.tooShort {
+                StatusLabel("Too short to save. Speak a little longer.", systemImage: "waveform.slash")
             }
         }
     }

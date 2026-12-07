@@ -358,8 +358,8 @@ struct CaptureViewModelVoiceTests {
         defer { observing.cancel() }
         sut.noteText = "A draft that stays in the editor"
 
-        await sut.startRecording()
-        #expect(sut.recordingStartedAt != nil)
+        await sut.voice.start()
+        #expect(sut.voice.startedAt != nil)
         await sut.finishRecording()
 
         let saved = repository.savedEntries.first
@@ -369,7 +369,7 @@ struct CaptureViewModelVoiceTests {
         #expect(saved?.transcript == nil)
         #expect(queue.enqueuedEntries.map(\.id) == [saved?.id])
         #expect(sut.noteText == "A draft that stays in the editor")
-        #expect(sut.recordingStartedAt == nil)
+        #expect(sut.voice.startedAt == nil)
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -378,11 +378,11 @@ struct CaptureViewModelVoiceTests {
         let (sut, _, observing) = await makeSUTWithOngoingTrip(entries: repository, recorder: MockVoiceRecorder(recording: nil))
         defer { observing.cancel() }
 
-        await sut.startRecording()
+        await sut.voice.start()
         await sut.finishRecording()
 
         #expect(repository.savedEntries.isEmpty)
-        #expect(sut.recordingTooShort)
+        #expect(sut.voice.tooShort)
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -390,11 +390,11 @@ struct CaptureViewModelVoiceTests {
         let (sut, _, observing) = await makeSUTWithOngoingTrip(recorder: MockVoiceRecorder(startError: MockRepositoryError()))
         defer { observing.cancel() }
 
-        await sut.startRecording()
+        await sut.voice.start()
 
-        #expect(sut.recordingFailed)
+        #expect(sut.voice.failed)
         #expect(!sut.saveFailed)
-        #expect(sut.recordingStartedAt == nil)
+        #expect(sut.voice.startedAt == nil)
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -404,8 +404,8 @@ struct CaptureViewModelVoiceTests {
         let (sut, _, observing) = await makeSUTWithOngoingTrip(entries: repository, recorder: recorder)
         defer { observing.cancel() }
 
-        await sut.startRecording()
-        await sut.cancelRecording()
+        await sut.voice.start()
+        await sut.voice.cancel()
 
         #expect(recorder.wasCancelled)
         #expect(repository.savedEntries.isEmpty)
@@ -417,9 +417,9 @@ struct CaptureViewModelVoiceTests {
         let (sut, _, observing) = await makeSUTWithOngoingTrip(recorder: MockVoiceRecorder(startError: CancellationError()))
         defer { observing.cancel() }
 
-        await sut.startRecording()
+        await sut.voice.start()
 
-        #expect(sut.recordingStartedAt == nil)
+        #expect(sut.voice.startedAt == nil)
         #expect(!sut.saveFailed)
     }
 
@@ -428,10 +428,51 @@ struct CaptureViewModelVoiceTests {
         let (sut, _, observing) = await makeSUTWithOngoingTrip(recorder: MockVoiceRecorder(startError: VoiceRecorderError.microphoneAccessDenied))
         defer { observing.cancel() }
 
-        await sut.startRecording()
+        await sut.voice.start()
 
-        #expect(sut.microphoneDenied)
-        #expect(sut.recordingStartedAt == nil)
+        #expect(sut.voice.microphoneDenied)
+        #expect(sut.voice.startedAt == nil)
+    }
+
+    /// With a photo waiting, the recording belongs to it: one memory with both, not two.
+    @Test(.timeLimit(.minutes(1)))
+    func aVoiceNoteRecordedWithAPhotoIsSavedWithIt() async {
+        let repository = MockEntryRepository()
+        let queue = MockIndexingQueue()
+        let (sut, _, observing) = await makeSUTWithOngoingTrip(entries: repository, indexingQueue: queue)
+        defer { observing.cancel() }
+        await sut.addPhoto(Data("photo".utf8))
+
+        await sut.voice.start()
+        await sut.finishRecording()
+
+        #expect(repository.savedEntries.isEmpty)
+        #expect(sut.pendingVoiceNote != nil)
+
+        await sut.save()
+
+        #expect(repository.savedEntries.count == 1)
+        #expect(repository.savedEntries.first?.photoNames == ["photo-1.jpg"])
+        #expect(repository.savedEntries.first?.audioName == "voice.m4a")
+        #expect(queue.enqueuedEntries.count == 1)
+        #expect(sut.pendingVoiceNote == nil)
+    }
+
+    /// The recording stays in the composer for a retry; the copy stored by the failed attempt would never be used.
+    @Test(.timeLimit(.minutes(1)))
+    func aVoiceNoteStoredForAnEntryThatFailedToSaveIsDeleted() async {
+        let media = MockMediaStore()
+        let (sut, _, observing) = await makeSUTWithOngoingTrip(entries: MockEntryRepository(failing: true), media: media)
+        defer { observing.cancel() }
+        await sut.addPhoto(Data("photo".utf8))
+        await sut.voice.start()
+        await sut.finishRecording()
+
+        await sut.save()
+
+        #expect(sut.saveFailed)
+        #expect(media.deletedPhotos.contains("voice.m4a"))
+        #expect(sut.pendingVoiceNote != nil)
     }
 }
 

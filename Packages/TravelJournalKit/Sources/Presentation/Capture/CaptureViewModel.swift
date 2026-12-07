@@ -37,16 +37,16 @@ final class CaptureViewModel {
     private(set) var pendingPhotos: [PendingPhoto] = []
     /// At most one per entry, like a voice note's audio.
     private(set) var pendingVideo: PendingVideo?
-    private(set) var recordingStartedAt: Date?
-    private(set) var microphoneDenied = false
-    private(set) var recordingFailed = false
-    private(set) var recordingTooShort = false
+    /// A recording made while photos or a video wait in the composer: it belongs to them, so it waits too.
+    private(set) var pendingVoiceNote: URL?
+    let voice: VoiceRecording
     private(set) var isSaving = false
     private(set) var didSave = false
     private(set) var saveFailed = false
 
     init(dependencies: AppDependencies) {
         self.dependencies = dependencies
+        voice = VoiceRecording(recorder: dependencies.recorder)
     }
 
     var canStartTrip: Bool {
@@ -54,7 +54,11 @@ final class CaptureViewModel {
     }
 
     var canSave: Bool {
-        ongoingTrip != nil && !isSaving && (hasText || !pendingPhotos.isEmpty || pendingVideo != nil)
+        ongoingTrip != nil && !isSaving && (hasText || hasPendingVisuals || pendingVoiceNote != nil)
+    }
+
+    var hasPendingVisuals: Bool {
+        !pendingPhotos.isEmpty || pendingVideo != nil
     }
 
     private var hasText: Bool {
@@ -153,45 +157,40 @@ final class CaptureViewModel {
         try? await dependencies.tripLifecycle.end(ongoingTrip)
     }
 
-    func startRecording() async {
-        microphoneDenied = false
-        recordingFailed = false
-        recordingTooShort = false
-        do {
-            try await dependencies.recorder.start()
-            recordingStartedAt = .now
-        } catch VoiceRecorderError.microphoneAccessDenied {
-            microphoneDenied = true
-        } catch is CancellationError {
-            // The user closed the sheet before recording began; nothing went wrong.
-        } catch {
-            recordingFailed = true
-        }
-    }
-
-    func cancelRecording() async {
-        recordingStartedAt = nil
-        await dependencies.recorder.cancel()
-    }
-
-    /// A voice note is its own entry: the audio is saved right away, the transcript follows with indexing.
+    /// With photos or a video in the composer, the recording joins them and is saved with them.
+    /// On its own, a voice note is its own entry: the audio is saved right away, the transcript follows with indexing.
     func finishRecording() async {
-        recordingStartedAt = nil
-        guard let tripID = ongoingTrip?.id else { return }
-        guard let recording = await dependencies.recorder.stop() else {
-            recordingTooShort = true
+        guard let recording = await voice.finish() else { return }
+        if hasPendingVisuals {
+            removeVoiceNote()
+            pendingVoiceNote = recording
+            didSave = false
             return
         }
+        guard let tripID = ongoingTrip?.id else { return }
         saveFailed = false
         do {
-            let audioName = try await dependencies.media.storeAudio(movingFrom: recording)
+            let audioName = try await dependencies.media.storeAudio(copyingFrom: recording)
             let entry = Entry(tripID: tripID, text: "", audioName: audioName)
-            try await dependencies.entries.save(entry)
+            do {
+                try await dependencies.entries.save(entry)
+            } catch {
+                await dependencies.media.deleteAudio(named: audioName)
+                throw error
+            }
+            try? FileManager.default.removeItem(at: recording)
             didSave = true
             await dependencies.indexingQueue.enqueue(entry)
         } catch {
             saveFailed = true
         }
+    }
+
+    func removeVoiceNote() {
+        if let pendingVoiceNote {
+            try? FileManager.default.removeItem(at: pendingVoiceNote)
+        }
+        pendingVoiceNote = nil
     }
 
     /// The screen never waits for indexing, and may disappear while it runs.
@@ -205,6 +204,7 @@ final class CaptureViewModel {
         let entry: Entry
         var photoNames: [String] = []
         var videoName: String?
+        var audioName: String?
         do {
             for photo in pendingPhotos {
                 photoNames.append(try await dependencies.media.storePhoto(photo.data))
@@ -212,7 +212,10 @@ final class CaptureViewModel {
             if let pendingVideo {
                 videoName = try await dependencies.media.storeVideo(copyingFrom: pendingVideo.url)
             }
-            entry = Entry(tripID: tripID, text: noteText, photoNames: photoNames, videoName: videoName)
+            if let pendingVoiceNote {
+                audioName = try await dependencies.media.storeAudio(copyingFrom: pendingVoiceNote)
+            }
+            entry = Entry(tripID: tripID, text: noteText, photoNames: photoNames, audioName: audioName, videoName: videoName)
             try await dependencies.entries.save(entry)
         } catch {
             // The user keeps the media in the composer and may retry; copies from this attempt would be orphans.
@@ -222,12 +225,16 @@ final class CaptureViewModel {
             if let videoName {
                 await dependencies.media.deleteVideo(named: videoName)
             }
+            if let audioName {
+                await dependencies.media.deleteAudio(named: audioName)
+            }
             saveFailed = true
             return
         }
         noteText = ""
         pendingPhotos = []
         removeVideo()
+        removeVoiceNote()
         didSave = true
         await dependencies.indexingQueue.enqueue(entry)
     }

@@ -38,7 +38,14 @@ struct NoteComposerView: View {
         }
         .animation(.default, value: sky)
         .sheet(isPresented: $isRecordingVoice) {
-            VoiceRecorderView(viewModel: viewModel)
+            VoiceRecorderView(
+                recording: viewModel.voice,
+                hint: viewModel.hasPendingVisuals
+                    ? "It's saved with your photo and transcribed on your iPhone."
+                    : "Speak freely. It's saved as audio and transcribed on your iPhone."
+            ) {
+                await viewModel.finishRecording()
+            }
                 .presentationDetents([.medium])
         }
     }
@@ -53,22 +60,25 @@ struct NoteComposerView: View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             NoteEditor(
                 text: $viewModel.noteText,
-                placeholder: viewModel.pendingPhotos.isEmpty && viewModel.pendingVideo == nil ? "What happened?" : "Add a caption (optional)",
+                placeholder: viewModel.hasPendingVisuals ? "Add a caption (optional)" : "What happened?",
                 isFocused: $isEditingNote
             )
-            if !viewModel.pendingPhotos.isEmpty || viewModel.pendingVideo != nil {
+            if viewModel.hasPendingVisuals || viewModel.pendingVoiceNote != nil {
                 PendingPhotosStrip(
                     photos: viewModel.pendingPhotos,
                     video: viewModel.pendingVideo,
+                    hasVoiceNote: viewModel.pendingVoiceNote != nil,
                     onRemove: viewModel.removePhoto,
-                    onRemoveVideo: viewModel.removeVideo
+                    onRemoveVideo: viewModel.removeVideo,
+                    onRemoveVoiceNote: viewModel.removeVoiceNote
                 )
             }
             HStack(spacing: Spacing.s) {
                 CaptureActionButtons(
                     onPhoto: { data in await viewModel.addPhoto(data) },
                     onVideo: { url in await viewModel.addVideo(at: url) },
-                    onVoice: { isRecordingVoice = true }
+                    onVoice: { isRecordingVoice = true },
+                    voiceJoinsMedia: viewModel.hasPendingVisuals
                 )
                 Spacer()
                 saveButton
@@ -99,7 +109,7 @@ struct NoteComposerView: View {
     private var saveStatus: some View {
         if viewModel.didSave {
             StatusLabel("Saved. Tags will follow.", systemImage: "checkmark.circle")
-        } else if viewModel.recordingTooShort {
+        } else if viewModel.voice.tooShort {
             StatusLabel("Too short to save. Speak a little longer.", systemImage: "waveform.slash")
         } else if viewModel.saveFailed {
             StatusLabel("Couldn't save. Try again.", systemImage: "exclamationmark.triangle")

@@ -1,0 +1,93 @@
+import Domain
+import Foundation
+import Testing
+@testable import Presentation
+
+@MainActor
+@Suite("EntryDetailViewModel voice notes")
+struct EntryDetailViewModelTests {
+    private let entries = MockEntryRepository()
+    private let queue = MockIndexingQueue()
+    private let media = MockMediaStore()
+    private let photo = Entry(tripID: UUID(), text: "", photoNames: ["garden.jpg"], tags: ["garden"], indexingStatus: .done)
+
+    private func makeSUT(
+        showing entry: Entry,
+        entries: MockEntryRepository? = nil,
+        recorder: MockVoiceRecorder = MockVoiceRecorder()
+    ) async -> (EntryDetailViewModel, Task<Void, Never>) {
+        let entries = entries ?? self.entries
+        let trips = FakeTripRepository()
+        let sut = EntryDetailViewModel(route: EntryRoute(entryID: entry.id, tripID: entry.tripID), dependencies: AppDependencies(
+            availability: MockAvailabilityService(),
+            entries: entries,
+            trips: trips,
+            tripLifecycle: TripLifecycle(repository: trips),
+            indexingQueue: queue,
+            context: StubContextProvider(),
+            media: media,
+            recorder: recorder,
+            liveIndexing: LiveIndexing(),
+            searcher: StubMemorySearcher(),
+            stories: .stub()
+        ))
+        let task = Task { await sut.observeEntry() }
+        entries.send([entry])
+        while sut.entry == nil { await Task.yield() }
+        return (sut, task)
+    }
+
+    /// Re-indexed, not enqueued: enqueueing would stamp the memory with today's place and weather.
+    @Test(.timeLimit(.minutes(1)))
+    func aVoiceNoteIsSavedOnTheMemoryAndIndexedAgain() async {
+        let (sut, observing) = await makeSUT(showing: photo)
+        defer { observing.cancel() }
+        #expect(sut.canAddVoiceNote)
+
+        await sut.voice.start()
+        await sut.attachVoiceNote()
+
+        let saved = entries.savedEntries.first
+        #expect(saved?.id == photo.id)
+        #expect(saved?.audioName == "voice.m4a")
+        #expect(saved?.photoNames == ["garden.jpg"])
+        #expect(saved?.indexingStatus == .pending)
+        #expect(queue.reindexedEntries.map(\.id) == [photo.id])
+        #expect(queue.enqueuedEntries.isEmpty)
+        #expect(!sut.attachFailed)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aMemoryWithARecordingOffersNoSecond() async {
+        let (sut, observing) = await makeSUT(showing: photo.attachingVoiceNote(named: "first.m4a"))
+        defer { observing.cancel() }
+
+        #expect(!sut.canAddVoiceNote)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aFailedSaveDeletesTheStoredCopyAndSaysSo() async {
+        let failing = MockEntryRepository(failing: true)
+        let (sut, observing) = await makeSUT(showing: photo, entries: failing)
+        defer { observing.cancel() }
+
+        await sut.voice.start()
+        await sut.attachVoiceNote()
+
+        #expect(sut.attachFailed)
+        #expect(media.deletedPhotos == ["voice.m4a"])
+        #expect(queue.reindexedEntries.isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aRecordingTooShortChangesNothing() async {
+        let (sut, observing) = await makeSUT(showing: photo, recorder: MockVoiceRecorder(recording: nil))
+        defer { observing.cancel() }
+
+        await sut.voice.start()
+        await sut.attachVoiceNote()
+
+        #expect(entries.savedEntries.isEmpty)
+        #expect(sut.voice.tooShort)
+    }
+}

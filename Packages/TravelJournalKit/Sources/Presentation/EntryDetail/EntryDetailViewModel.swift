@@ -10,10 +10,43 @@ final class EntryDetailViewModel {
 
     /// Follows the stored entry, so tags that finish indexing while the screen is open appear.
     private(set) var entry: Entry?
+    let voice: VoiceRecording
+    private(set) var attachFailed = false
 
     init(route: EntryRoute, dependencies: AppDependencies) {
         self.route = route
         self.dependencies = dependencies
+        voice = VoiceRecording(recorder: dependencies.recorder)
+    }
+
+    /// One recording per memory, as in Capture.
+    var canAddVoiceNote: Bool {
+        entry.map { $0.audioName == nil } ?? false
+    }
+
+    /// Saved straight onto the memory, then indexed again so its tags and search hear what was said.
+    func attachVoiceNote() async {
+        guard let recording = await voice.finish(), let entry, entry.audioName == nil else { return }
+        attachFailed = false
+        do {
+            let audioName = try await dependencies.media.storeAudio(copyingFrom: recording)
+            let updated = entry.attachingVoiceNote(named: audioName)
+            do {
+                try await dependencies.entries.save(updated)
+            } catch {
+                await dependencies.media.deleteAudio(named: audioName)
+                throw error
+            }
+            try? FileManager.default.removeItem(at: recording)
+            await dependencies.indexingQueue.reindex(updated)
+        } catch {
+            try? FileManager.default.removeItem(at: recording)
+            attachFailed = true
+        }
+    }
+
+    func audioURL(of entry: Entry) -> URL? {
+        entry.audioName.map(dependencies.media.audioURL(named:))
     }
 
     func observeEntry() async {

@@ -6,8 +6,10 @@ import UIKit
 struct PendingPhotosStrip: View {
     let photos: [PendingPhoto]
     let video: PendingVideo?
+    var hasVoiceNote = false
     let onRemove: (PendingPhoto) -> Void
     let onRemoveVideo: () -> Void
+    var onRemoveVoiceNote: () -> Void = {}
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -24,6 +26,15 @@ struct PendingPhotosStrip: View {
                 ForEach(photos) { photo in
                     thumbnail(photo.thumbnail)
                         .overlay(alignment: .topTrailing) { removeButton("Remove photo") { onRemove(photo) } }
+                }
+                if hasVoiceNote {
+                    Image(systemName: "waveform")
+                        .font(.dsTitle)
+                        .foregroundStyle(Palette.ink)
+                        .frame(width: 72, height: 72)
+                        .background(Palette.fill, in: RoundedRectangle(cornerRadius: Radius.thumbnail, style: .continuous))
+                        .overlay(alignment: .topTrailing) { removeButton("Remove voice note", action: onRemoveVoiceNote) }
+                        .accessibilityLabel("Voice note")
                 }
             }
         }

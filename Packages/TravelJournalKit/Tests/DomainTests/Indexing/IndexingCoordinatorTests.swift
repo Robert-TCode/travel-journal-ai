@@ -217,6 +217,35 @@ struct IndexingCoordinatorTests {
         #expect(repository.entries.first?.indexingFailure == .noContent)
     }
 
+    /// A voice note added later to a saved photo: transcribed, re-tagged with what was said, and still placed
+    /// where the photo was taken rather than where the user is now.
+    @Test(.timeLimit(.minutes(1)))
+    func aReindexedMemoryIsTranscribedAndKeepsItsContext() async throws {
+        let repository = SpyEntryRepository()
+        let photo = Entry(tripID: UUID(), text: "", photoNames: ["garden.jpg"], placeName: "Kyoto", tags: ["garden"], indexingStatus: .done)
+        let withVoice = photo.attachingVoiceNote(named: "note.m4a")
+        try await repository.save(withVoice)
+        let contextProvider = StubContextProvider(context: EntryContext(placeName: "Today's place"))
+        let indexer = MockEntryIndexer(returning: .success(EntryIndex(tags: ["garden", "moss"], mood: nil)))
+        let sut = IndexingCoordinator(
+            contextProvider: contextProvider,
+            transcriber: StubTranscriber(result: .success("The moss garden was so quiet")),
+            indexer: indexer,
+            repository: repository,
+            live: LiveIndexing()
+        )
+
+        await sut.reindex(withVoice)
+        await sut.waitUntilIdle()
+
+        let stored = try #require(repository.entries.first)
+        #expect(indexer.receivedEntries.first?.transcript == "The moss garden was so quiet")
+        #expect(contextProvider.callCount == 0)
+        #expect(stored.placeName == "Kyoto")
+        #expect(stored.tags == ["garden", "moss"])
+        #expect(stored.indexingStatus == .done)
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func aResumedVoiceNoteIsTranscribedToo() async throws {
         let repository = SpyEntryRepository()
