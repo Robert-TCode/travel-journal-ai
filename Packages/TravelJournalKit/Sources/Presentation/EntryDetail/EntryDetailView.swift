@@ -79,6 +79,12 @@ struct EntryDetailView: View {
                     .foregroundStyle(Palette.ink)
                     .textSelection(.enabled)
             }
+            if let speech = entry.spokenInVideo {
+                Label("“\(speech)”", systemImage: "video")
+                    .font(.dsMeta)
+                    .foregroundStyle(Palette.secondaryInk)
+                    .textSelection(.enabled)
+            }
             HStack(spacing: Spacing.s) {
                 Text(entry.createdAt.formatted(date: .abbreviated, time: .shortened))
                 if let mood = viewModel.mood(of: entry) {

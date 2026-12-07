@@ -40,6 +40,12 @@ struct RecentEntryRow: View {
             if entry.audioName != nil {
                 voiceNote
             }
+            if let speech = entry.spokenInVideo {
+                Label("“\(speech)”", systemImage: "video")
+                    .font(.dsMeta)
+                    .foregroundStyle(Palette.secondaryInk)
+                    .lineLimit(2)
+            }
             meta
             indexing
         }

@@ -85,9 +85,14 @@ final class StubContextProvider: EntryContextProvider {
 
 struct StubTranscriber: Transcriber {
     var result: Result<String, any Error> = .success("")
+    var videoResult: Result<String, any Error> = .success("")
 
     func transcribe(audioNamed name: String) async throws -> String {
         try result.get()
+    }
+
+    func transcribe(videoNamed name: String) async throws -> String {
+        try videoResult.get()
     }
 }
 

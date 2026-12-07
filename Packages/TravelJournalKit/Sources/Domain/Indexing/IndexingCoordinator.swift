@@ -63,22 +63,31 @@ public actor IndexingCoordinator: IndexingQueue {
         return withContext
     }
 
-    /// Part of the serial step, so a pending voice note resumed after a relaunch is transcribed too.
+    /// Part of the serial step, so a pending voice note or video resumed after a relaunch is transcribed too.
     /// Rethrows only `temporarilyUnavailable`; a recording that can't be transcribed comes back without a transcript.
-    private func addTranscript(to entry: Entry) async throws -> Entry {
-        guard let audioName = entry.audioName, entry.transcript == nil else { return entry }
-        let transcript: String
+    private func addTranscripts(to entry: Entry) async throws -> Entry {
+        var transcribed = entry
+        if let audioName = entry.audioName, entry.transcript == nil {
+            transcribed.transcript = try await transcript { try await transcriber.transcribe(audioNamed: audioName) }
+        }
+        if let videoName = entry.videoName, entry.videoTranscript == nil {
+            // Empty rather than nil when it fails, so a re-index doesn't transcribe the same video again.
+            transcribed.videoTranscript = try await transcript { try await transcriber.transcribe(videoNamed: videoName) } ?? ""
+        }
+        if transcribed != entry {
+            try? await repository.save(transcribed)
+        }
+        return transcribed
+    }
+
+    private func transcript(_ transcribe: () async throws -> String) async throws -> String? {
         do {
-            transcript = try await transcriber.transcribe(audioNamed: audioName)
+            return try await transcribe()
         } catch IndexingError.temporarilyUnavailable {
             throw IndexingError.temporarilyUnavailable
         } catch {
-            return entry
+            return nil
         }
-        var transcribed = entry
-        transcribed.transcript = transcript
-        try? await repository.save(transcribed)
-        return transcribed
     }
 
     private func drain() async {
@@ -92,7 +101,7 @@ public actor IndexingCoordinator: IndexingQueue {
     private func index(_ queued: Entry) async {
         let entry: Entry
         do {
-            entry = try await addTranscript(to: queued)
+            entry = try await addTranscripts(to: queued)
         } catch {
             // Left pending, like a busy model: `resumePendingEntries()` tries again on the next launch.
             return

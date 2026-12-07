@@ -98,7 +98,7 @@ public final class FoundationModelsEntryIndexer: EntryIndexer {
             toolCalls: session.transcript.filter { if case .toolCalls = $0 { true } else { false } }.count
         )
         logger.info("""
-            index \(entry.id, privacy: .public)\(photo == nil ? "" : " with photo", privacy: .public)\(frames.isEmpty ? "" : " with \(frames.count) video frames", privacy: .public), \
+            index \(entry.id, privacy: .public)\(photo == nil ? "" : " with photo", privacy: .public)\(frames.isEmpty ? "" : " with \(frames.count) video frames", privacy: .public)\(entry.spokenInVideo == nil ? "" : " and speech", privacy: .public), \
             \(entry.nearbyPlaces.count) nearby places: \(measurement.milliseconds) ms, \
             first tag after \(measurement.firstPartialMilliseconds.map { "\($0) ms" } ?? "never", privacy: .public), \
             input \(usage.input.totalTokenCount) tokens (\(usage.input.cachedTokenCount) cached), \

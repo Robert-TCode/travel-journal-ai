@@ -7,6 +7,11 @@ extension Entry {
         [text, transcript ?? ""].contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
+    /// What is said in the video, when anything was.
+    public var spokenInVideo: String? {
+        videoTranscript.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
     /// Photos or a video: something the model can look at.
     public var hasVisuals: Bool {
         !photoNames.isEmpty || videoName != nil

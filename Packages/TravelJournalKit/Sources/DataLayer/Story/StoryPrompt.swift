@@ -70,7 +70,7 @@ enum StoryPrompt {
         if let place = [entry.landmark, entry.placeName].compactMap({ $0 }).first {
             parts.append(place)
         }
-        let note = [entry.text, entry.transcript ?? ""]
+        let note = [entry.text, entry.transcript ?? "", entry.spokenInVideo.map { "in the video: \($0)" } ?? ""]
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .joined(separator: " ")

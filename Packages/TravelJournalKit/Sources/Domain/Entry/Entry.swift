@@ -13,6 +13,9 @@ public struct Entry: Sendable, Equatable, Identifiable {
     public var transcript: String?
     /// A video file in the `MediaStore`. Indexing looks at a few of its frames, not the whole video.
     public var videoName: String?
+    /// What is said in the video, transcribed on device after saving. Nil until then; empty when nothing was said.
+    /// Kept apart from `transcript`: a video can catch other people's voices, so it is context, not the writer's note.
+    public var videoTranscript: String?
     public let createdAt: Date
 
     public var coordinate: Coordinate?
@@ -41,6 +44,7 @@ public struct Entry: Sendable, Equatable, Identifiable {
         audioName: String? = nil,
         transcript: String? = nil,
         videoName: String? = nil,
+        videoTranscript: String? = nil,
         createdAt: Date = .now,
         coordinate: Coordinate? = nil,
         placeName: String? = nil,
@@ -60,6 +64,7 @@ public struct Entry: Sendable, Equatable, Identifiable {
         self.audioName = audioName
         self.transcript = transcript
         self.videoName = videoName
+        self.videoTranscript = videoTranscript
         self.createdAt = createdAt
         self.coordinate = coordinate
         self.placeName = placeName

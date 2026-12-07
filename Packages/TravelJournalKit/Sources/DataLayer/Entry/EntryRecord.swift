@@ -12,6 +12,7 @@ final class EntryRecord {
     var audioName: String?
     var transcript: String?
     var videoName: String?
+    var videoTranscript: String?
     var createdAt: Date
     var latitude: Double?
     var longitude: Double?
@@ -42,6 +43,7 @@ final class EntryRecord {
         audioName = entry.audioName
         transcript = entry.transcript
         videoName = entry.videoName
+        videoTranscript = entry.videoTranscript
         latitude = entry.coordinate?.latitude
         longitude = entry.coordinate?.longitude
         placeName = entry.placeName
@@ -64,6 +66,7 @@ final class EntryRecord {
             audioName: audioName,
             transcript: transcript,
             videoName: videoName,
+            videoTranscript: videoTranscript,
             createdAt: createdAt,
             coordinate: latitude.flatMap { latitude in
                 longitude.map { Coordinate(latitude: latitude, longitude: $0) }

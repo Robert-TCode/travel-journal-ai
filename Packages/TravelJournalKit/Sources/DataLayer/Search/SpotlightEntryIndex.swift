@@ -31,7 +31,7 @@ public struct SpotlightEntryIndex: EntrySearchIndex {
     func item(for searchable: SearchableEntry) -> CSSearchableItem {
         let entry = searchable.entry
         let attributes = CSSearchableItemAttributeSet(contentType: .text)
-        let words = [entry.text, entry.transcript].compactMap { $0 }.filter { !$0.isEmpty }
+        let words = [entry.text, entry.transcript, entry.spokenInVideo].compactMap { $0 }.filter { !$0.isEmpty }
 
         attributes.title = Self.title(for: entry)
         attributes.contentDescription = words.first

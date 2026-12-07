@@ -284,4 +284,67 @@ struct IndexingCoordinatorTests {
         #expect(repository.entries.first?.indexingStatus == .pending)
         #expect(indexer.indexedTexts.isEmpty)
     }
+
+    /// What is said in a video reaches the model next to its frames, and is stored for search.
+    @Test(.timeLimit(.minutes(1)))
+    func transcribesAVideoBeforeTheModelSeesIt() async {
+        let indexer = MockEntryIndexer(returning: .success(EntryIndex(tags: ["ferry"], mood: nil)))
+        let repository = SpyEntryRepository()
+        let sut = IndexingCoordinator(
+            contextProvider: StubContextProvider(),
+            transcriber: StubTranscriber(videoResult: .success("This is the ferry to Miyajima")),
+            indexer: indexer,
+            repository: repository,
+            live: LiveIndexing()
+        )
+
+        await sut.enqueue(Entry(tripID: UUID(), text: "", videoName: "clip.mov"))
+        await sut.waitUntilIdle()
+
+        #expect(indexer.receivedEntries.first?.videoTranscript == "This is the ferry to Miyajima")
+        #expect(repository.entries.first?.videoTranscript == "This is the ferry to Miyajima")
+        #expect(repository.entries.first?.indexingStatus == .done)
+    }
+
+    /// A silent or unreadable video is still tagged from its frames, and marked as tried so a re-index skips it.
+    @Test(.timeLimit(.minutes(1)))
+    func aVideoThatCannotBeTranscribedIsStillIndexed() async {
+        let indexer = MockEntryIndexer(returning: .success(EntryIndex(tags: ["waterfall"], mood: nil)))
+        let repository = SpyEntryRepository()
+        let sut = IndexingCoordinator(
+            contextProvider: StubContextProvider(),
+            transcriber: StubTranscriber(videoResult: .failure(MockIndexerError())),
+            indexer: indexer,
+            repository: repository,
+            live: LiveIndexing()
+        )
+
+        await sut.enqueue(Entry(tripID: UUID(), text: "", videoName: "clip.mov"))
+        await sut.waitUntilIdle()
+
+        #expect(indexer.receivedEntries.count == 1)
+        #expect(repository.entries.first?.videoTranscript == "")
+        #expect(repository.entries.first?.indexingStatus == .done)
+    }
+
+    /// Speech assets still downloading: the video waits for a later launch rather than losing its words.
+    @Test(.timeLimit(.minutes(1)))
+    func aVideoWaitsWhenSpeechIsNotReadyYet() async {
+        let indexer = MockEntryIndexer(returning: .success(EntryIndex(tags: ["waterfall"], mood: nil)))
+        let repository = SpyEntryRepository()
+        let sut = IndexingCoordinator(
+            contextProvider: StubContextProvider(),
+            transcriber: StubTranscriber(videoResult: .failure(IndexingError.temporarilyUnavailable)),
+            indexer: indexer,
+            repository: repository,
+            live: LiveIndexing()
+        )
+
+        await sut.enqueue(Entry(tripID: UUID(), text: "", videoName: "clip.mov"))
+        await sut.waitUntilIdle()
+
+        #expect(indexer.receivedEntries.isEmpty)
+        #expect(repository.entries.first?.videoTranscript == nil)
+        #expect(repository.entries.first?.indexingStatus == .pending)
+    }
 }
