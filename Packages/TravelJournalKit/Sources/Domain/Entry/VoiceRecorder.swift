@@ -2,6 +2,7 @@ import Foundation
 
 public enum VoiceRecorderError: Error, Equatable {
     case microphoneAccessDenied
+    case couldNotStart
 }
 
 /// Records one voice note at a time into a temporary file.

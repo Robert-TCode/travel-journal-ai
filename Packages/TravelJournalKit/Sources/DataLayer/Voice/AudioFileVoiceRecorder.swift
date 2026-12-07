@@ -1,9 +1,11 @@
 import AVFoundation
 import Domain
+import OSLog
 
 /// AAC in an .m4a file: small enough to keep every voice note, and readable by the transcriber.
 @MainActor
 public final class AudioFileVoiceRecorder: VoiceRecorder {
+    private let logger = Logger(subsystem: "TravelJournal", category: "voice")
     private var recorder: AVAudioRecorder?
     /// Starting waits for permission and the audio session; the sheet can be cancelled or swiped away meanwhile.
     private var isStarting = false
@@ -18,10 +20,12 @@ public final class AudioFileVoiceRecorder: VoiceRecorder {
         guard await AVAudioApplication.requestRecordPermission() else {
             throw VoiceRecorderError.microphoneAccessDenied
         }
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.record, mode: .spokenAudio)
-        // The synchronous setActive blocks the main thread long enough that the recording sheet seemed not to open.
-        _ = try await session.activate(options: [])
+        do {
+            try await Self.activateSession()
+        } catch {
+            logger.error("Audio session failed to start: \(error, privacy: .public)")
+            throw error
+        }
         // Without this, a recording cancelled mid-start would begin after its sheet is gone, with the mic left on.
         guard !cancelledWhileStarting, !Task.isCancelled else {
             await Self.deactivateSession()
@@ -36,7 +40,11 @@ public final class AudioFileVoiceRecorder: VoiceRecorder {
             AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
         ]
         let recorder = try AVAudioRecorder(url: url, settings: settings)
-        recorder.record()
+        guard recorder.record() else {
+            logger.error("AVAudioRecorder refused to record")
+            await Self.deactivateSession()
+            throw VoiceRecorderError.couldNotStart
+        }
         self.recorder = recorder
     }
 
@@ -62,6 +70,14 @@ public final class AudioFileVoiceRecorder: VoiceRecorder {
         recorder.deleteRecording()
         self.recorder = nil
         await Self.deactivateSession()
+    }
+
+    private static func activateSession() async throws {
+        let session = AVAudioSession.sharedInstance()
+        // A real iPhone rejects .spokenAudio (a playback mode) with .record, error -50; the simulator accepts it.
+        try session.setCategory(.record, mode: .default)
+        // The synchronous setActive blocks the main thread long enough that the recording sheet seemed not to open.
+        guard try await session.activate(options: []) else { throw VoiceRecorderError.couldNotStart }
     }
 
     /// Lets music or a podcast that was paused for the recording resume.
