@@ -2,7 +2,7 @@
 
 A travel journal for iPhone that understands your memories on device.
 
-You capture a moment in a tap or two: a note, a photo, a voice message. The app saves it right away. Then Apple's
+You capture a moment in a tap or two: a note, a photo or a video taken right then, a voice message. The app saves it right away. Then Apple's
 on-device model quietly tags it, so later you can find it by asking in plain words: *"the black ice cream"*,
 *"best views from my Norway trip"*.
 
@@ -55,6 +55,9 @@ Every entry is indexed in Core Spotlight. **Retrieval**: the model turns the que
 among those IDs only, through a schema that lists nothing else, or chooses none. The model never writes an ID, so a
 result always opens a real memory.
 
+The same searcher also runs on Claude (see [Choosing the model](#choosing-the-model)): one `LanguageModelSession`
+type, a different `LanguageModel`, and a larger budget for what Spotlight returns, since Claude's context isn't 8k.
+
 ## Trip story
 
 Opening a trip shows its memories by day and a **Tell the story** button. The on-device model writes a short story
@@ -72,6 +75,28 @@ Two writers sit behind one protocol, and the composition root picks one:
 
 Private Cloud Compute and Claude's App Attest sign-in both need a paid Apple Developer membership, which this project
 does without.
+
+## Ask about this memory
+
+Some questions need world knowledge the on-device model doesn't have: "why is this ice cream black?" about a photo at
+Owakudani. On a memory's screen you can ask Claude. It gets the memory in words (note, voice transcript, place,
+landmark, date and the photo's tags), never the photo, and answers in a few sentences about the place or dish. The
+answer appears under the photo, marked as Claude's. **Save to trip** keeps it on the memory, still marked, and apart
+from your own words; saved answers are not indexed, so search only finds what you recorded.
+
+## Choosing the model
+
+Claude costs money on every request, so the on-device model is the default everywhere. Debug builds with Claude
+configured show a switch on the Trips screen ("On device" / "Claude"), read on every request:
+
+| Feature | Switch off | Switch on |
+|---|---|---|
+| Search | On device | Claude, and the results say so |
+| Trip story | On device | Claude, and the button's note says so before the tap |
+| Ask about this memory | Hidden | Claude |
+
+Routing is a small Domain type per feature (`RoutedMemorySearcher`, `RoutedTripStoryWriter`) over a
+`CloudModelSwitch` protocol, so it is unit-tested without either model.
 
 ## What I measured
 
@@ -106,7 +131,7 @@ stories: my own journal on the same iPhone. Details, raw tables and what each ru
 - [x] Search across memories (Core Spotlight, local RAG), with an on-device eval
 - [x] Trip screen with a story, on device or by Claude through a key-holding relay
 - [ ] Editable tags, trip mosaic
-- [ ] "Ask about this memory" with Claude
+- [x] "Ask about this memory" with Claude, and a switch between on-device and Claude
 - [ ] Evaluation across models
 
 ## Architecture
@@ -147,6 +172,7 @@ xcodebuild test -project TravelJournal.xcodeproj -scheme TravelJournal -destinat
 ## Privacy
 
 Indexing, search and on-device stories run on the phone. No API keys ship in the app. Entries are in the phone's Spotlight index, so they also show up in the system search, on the phone only.
+Photos and videos taken in the app are also copied to your photo library, like the Camera app does. The app asks for add-only access: it can put photos in the library but never read it.
 
 What does leave the phone when you save an entry, only if location is allowed and there is a network:
 
@@ -155,11 +181,13 @@ What does leave the phone when you save an entry, only if location is allowed an
 | Coordinates | Apple Maps (MapKit) | Place name, and landmarks within 300 m |
 | Coordinates | [Open-Meteo](https://open-meteo.com) (no account, no key) | Weather, sunrise and sunset at that moment |
 
-When you tap **Tell the story** with Claude configured, and only then:
+Only when the model switch is on Claude, and only for the request you make:
 
-| Data | Sent to | Why |
-|---|---|---|
-| The trip's notes, transcripts, tags, places and dates (no photos) | The app's relay on Cloudflare, then Anthropic's API | Claude writes the story |
+| You | Data | Sent to | Why |
+|---|---|---|---|
+| Tap **Tell the story** | The trip's notes, transcripts, tags, places and dates (no photos) | The app's relay on Cloudflare, then Anthropic's API | Claude writes the story |
+| Search | Your question, and the notes, tags, places and dates of the memories Spotlight finds for it | Same | Claude picks the matching memories |
+| Ask about a memory | Your question, and that memory's note, transcript, tags, place and date (no photo) | Same | Claude answers |
 
 The relay passes requests through without storing them. Nothing else is sent: no photos, no identifiers.
 
