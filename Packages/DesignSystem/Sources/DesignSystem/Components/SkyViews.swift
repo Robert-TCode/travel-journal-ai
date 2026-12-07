@@ -78,6 +78,21 @@ public struct SkyHeader<Trailing: View>: View {
         .padding(.top, Spacing.m + topInset)
         .padding(.bottom, Spacing.xl)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(sky.gradient.ignoresSafeArea(edges: .top))
+        .background(SkyFill(sky: sky).ignoresSafeArea(edges: .top))
+    }
+}
+
+/// Skies have different numbers of stops, and SwiftUI jumps between such gradients instead of blending them,
+/// so a change of sky cross-fades the whole gradient.
+struct SkyFill: View {
+    let sky: Sky
+
+    var body: some View {
+        ZStack {
+            sky.gradient
+                .id(sky)
+                .transition(.opacity)
+        }
+        .animation(.easeInOut(duration: 0.6), value: sky)
     }
 }
