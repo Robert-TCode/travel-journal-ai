@@ -266,3 +266,128 @@ struct CaptureVoiceTests {
         #expect(entries.savedEntries.isEmpty)
     }
 }
+
+@MainActor
+@Suite("Capture dock: a note for the photo just taken")
+struct CaptureLinkTests {
+    private let tripID = UUID()
+    private let entries = MockEntryRepository()
+    private let queue = MockIndexingQueue()
+
+    private func makeSUT(linkLifetime: Duration = .seconds(300)) -> CaptureViewModel {
+        CaptureViewModel(
+            tripID: tripID,
+            dependencies: .test(entries: entries, indexingQueue: queue, recorder: MockVoiceRecorder()),
+            linkLifetime: linkLifetime
+        )
+    }
+
+    private func temporaryVideo() throws -> URL {
+        let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mov")
+        try Data("video".utf8).write(to: url)
+        return url
+    }
+
+    /// One memory, not two: the words go onto the stored photo, which is indexed again so its tags hear them.
+    @Test func wordsWrittenAfterAPhotoJoinIt() async throws {
+        let sut = makeSUT()
+        await sut.addPhoto(Data("onsen".utf8))
+        let photo = try #require(entries.savedEntries.first)
+        #expect(sut.linkedCapture?.entryID == photo.id)
+
+        sut.noteText = "So quiet up here"
+        await sut.save()
+
+        let stored = try #require(entries.entry(withID: photo.id))
+        #expect(Set(entries.savedEntries.map(\.id)) == [photo.id])
+        #expect(stored.text == "So quiet up here")
+        #expect(stored.photoNames == photo.photoNames)
+        #expect(queue.enqueuedEntries.map(\.id) == [photo.id])
+        #expect(queue.reindexedEntries.map(\.id) == [photo.id])
+        #expect(sut.linkedCapture == nil)
+        #expect(sut.noteText.isEmpty)
+    }
+
+    @Test func aVoiceNoteRecordedAfterAPhotoJoinsIt() async throws {
+        let sut = makeSUT()
+        await sut.addPhoto(Data("onsen".utf8))
+        let photo = try #require(entries.savedEntries.first)
+
+        sut.beginVoice()
+        await sut.finishVoice()
+
+        let stored = try #require(entries.entry(withID: photo.id))
+        #expect(Set(entries.savedEntries.map(\.id)) == [photo.id])
+        #expect(stored.audioName == "voice.m4a")
+        #expect(stored.indexingStatus == .pending)
+        #expect(queue.reindexedEntries.map(\.id) == [photo.id])
+    }
+
+    /// A video keeps its own sound: a voice note after it is a memory of its own.
+    @Test func aVoiceNoteNeverJoinsAVideo() async throws {
+        let sut = makeSUT()
+        await sut.addVideo(at: try temporaryVideo())
+        let video = try #require(entries.savedEntries.first)
+
+        sut.beginVoice()
+        await sut.finishVoice()
+
+        #expect(entries.entry(withID: video.id)?.audioName == nil)
+        #expect(entries.savedEntries.count == 2)
+        #expect(sut.linkedCapture == nil)
+    }
+
+    @Test func keepingItSeparateMakesTheNoteAMemoryOfItsOwn() async throws {
+        let sut = makeSUT()
+        await sut.addPhoto(Data("onsen".utf8))
+        let photo = try #require(entries.savedEntries.first)
+
+        sut.detachLink()
+        sut.noteText = "Dinner was late"
+        await sut.save()
+
+        #expect(entries.entry(withID: photo.id)?.text == "")
+        #expect(entries.savedEntries.last?.text == "Dinner was late")
+        #expect(entries.savedEntries.last?.id != photo.id)
+        #expect(queue.reindexedEntries.isEmpty)
+    }
+
+    /// Deleted from the timeline before the words were saved: the words are kept anyway, as their own memory.
+    @Test func wordsForADeletedPhotoBecomeAMemoryOfTheirOwn() async throws {
+        let sut = makeSUT()
+        await sut.addPhoto(Data("onsen".utf8))
+        let photo = try #require(entries.savedEntries.first)
+        try await entries.delete(entryID: photo.id)
+
+        sut.noteText = "So quiet up here"
+        await sut.save()
+
+        #expect(entries.savedEntries.last?.text == "So quiet up here")
+        #expect(entries.savedEntries.last?.id != photo.id)
+        #expect(!sut.saveFailed)
+    }
+
+    /// Typed first, the photo joins the draft instead: there is nothing to link.
+    @Test func aPhotoThatJoinsADraftIsNotLinked() async {
+        let sut = makeSUT()
+        sut.noteText = "Black ice cream"
+
+        await sut.addPhoto(Data("ice cream".utf8))
+
+        #expect(sut.linkedCapture == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func theLinkEndsOnItsOwn() async {
+        let sut = makeSUT(linkLifetime: .milliseconds(1))
+        await sut.addPhoto(Data("onsen".utf8))
+
+        while sut.linkedCapture != nil {
+            await Task.yield()
+        }
+
+        sut.noteText = "Later that day"
+        await sut.save()
+        #expect(entries.savedEntries.count == 2)
+    }
+}

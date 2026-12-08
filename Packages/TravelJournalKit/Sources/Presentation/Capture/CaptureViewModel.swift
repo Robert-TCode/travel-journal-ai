@@ -16,6 +16,14 @@ struct PendingVideo: Identifiable {
     let thumbnail: UIImage?
 }
 
+/// A photo or video just saved on its own. Words said right after a shot are usually about it,
+/// so the next note joins it instead of becoming a memory of its own.
+struct LinkedCapture {
+    let entryID: UUID
+    let isVideo: Bool
+    let thumbnail: UIImage?
+}
+
 /// The capture dock. With an empty draft, a photo, video or voice note is saved the moment it's taken;
 /// once words are typed, captures join the draft and Save stores them together.
 @MainActor @Observable
@@ -33,10 +41,15 @@ final class CaptureViewModel {
     private var voiceStart: Task<Void, Never>?
     private(set) var isSaving = false
     private(set) var saveFailed = false
+    private(set) var linkedCapture: LinkedCapture?
+    /// Long enough to put a thought into words, short enough that a later note isn't tied to an old photo by surprise.
+    private let linkLifetime: Duration
+    private var linkExpiry: Task<Void, Never>?
 
-    init(tripID: UUID, dependencies: AppDependencies) {
+    init(tripID: UUID, dependencies: AppDependencies, linkLifetime: Duration = .seconds(60)) {
         self.tripID = tripID
         self.dependencies = dependencies
+        self.linkLifetime = linkLifetime
         voice = VoiceRecording(recorder: dependencies.recorder)
     }
 
@@ -56,9 +69,13 @@ final class CaptureViewModel {
     /// Every photo comes from the camera, so it also goes to the photo library, like the Camera app.
     func addPhoto(_ data: Data) async {
         await dependencies.cameraRoll?.savePhoto(data)
+        let pending = await Self.pendingPhoto(data)
         // A failed save keeps the photo in the draft, so Save can retry it.
-        if !hasDraft, await store(photos: [data]) { return }
-        pendingPhotos.append(await Self.pendingPhoto(data))
+        if !hasDraft, let entry = await store(photos: [data]) {
+            link(entry, thumbnail: pending.thumbnail)
+            return
+        }
+        pendingPhotos.append(pending)
     }
 
     private static func pendingPhoto(_ data: Data) async -> PendingPhoto {
@@ -67,14 +84,19 @@ final class CaptureViewModel {
 
     func addVideo(at url: URL) async {
         await dependencies.cameraRoll?.saveVideo(at: url)
-        if !hasDraft, await store(video: url) { return }
+        // Taken before saving: the save moves the file out of its temporary place.
+        let thumbnail = await VideoFrames.thumbnail(of: url, side: 144)
+        if !hasDraft, let entry = await store(video: url) {
+            link(entry, thumbnail: thumbnail)
+            return
+        }
         // The one already in the draft becomes its own memory rather than being thrown away.
         // If that fails, the draft keeps it; the new clip is still in the photo library.
-        if let previous = pendingVideo, await store(video: previous.url) == false {
+        if let previous = pendingVideo, await store(video: previous.url) == nil {
             try? FileManager.default.removeItem(at: url)
             return
         }
-        pendingVideo = PendingVideo(url: url, thumbnail: await VideoFrames.thumbnail(of: url, side: 144))
+        pendingVideo = PendingVideo(url: url, thumbnail: thumbnail)
     }
 
     func beginVoice() {
@@ -87,7 +109,7 @@ final class CaptureViewModel {
         await voiceStart?.value
         voiceStart = nil
         guard voice.isRecording, let recording = await voice.finish() else { return }
-        if !hasDraft, await store(voiceNote: recording) { return }
+        if !hasDraft, await storeNote(voiceNote: recording) { return }
         if let previous = pendingVoiceNote {
             try? FileManager.default.removeItem(at: previous)
         }
@@ -102,17 +124,17 @@ final class CaptureViewModel {
 
     /// ✕ on a draft's capture: it leaves the draft as a memory of its own.
     func splitOff(_ photo: PendingPhoto) async {
-        guard pendingPhotos.contains(where: { $0.id == photo.id }), await store(photos: [photo.data]) else { return }
+        guard pendingPhotos.contains(where: { $0.id == photo.id }), await store(photos: [photo.data]) != nil else { return }
         pendingPhotos.removeAll { $0.id == photo.id }
     }
 
     func splitOffVideo() async {
-        guard let video = pendingVideo, await store(video: video.url) else { return }
+        guard let video = pendingVideo, await store(video: video.url) != nil else { return }
         if pendingVideo?.id == video.id { pendingVideo = nil }
     }
 
     func splitOffVoiceNote() async {
-        guard let recording = pendingVoiceNote, await store(voiceNote: recording) else { return }
+        guard let recording = pendingVoiceNote, await store(voiceNote: recording) != nil else { return }
         if pendingVoiceNote == recording { pendingVoiceNote = nil }
     }
 
@@ -126,7 +148,12 @@ final class CaptureViewModel {
         let photos = pendingPhotos
         let video = pendingVideo
         let recording = pendingVoiceNote
-        guard await store(text: text, photos: photos.map(\.data), video: video?.url, voiceNote: recording) else { return }
+        let saved = if hasAttachments {
+            await store(text: text, photos: photos.map(\.data), video: video?.url, voiceNote: recording) != nil
+        } else {
+            await storeNote(text: text)
+        }
+        guard saved else { return }
         // Words typed while the save ran stay, for the next memory.
         noteText = noteText.hasPrefix(text) ? String(noteText.dropFirst(text.count).drop(while: \.isWhitespace)) : noteText
         pendingPhotos.removeAll { photo in photos.contains { $0.id == photo.id } }
@@ -143,9 +170,74 @@ final class CaptureViewModel {
         return !hasDraft
     }
 
+    /// ✕ on the linked photo or video: the next note becomes a memory of its own.
+    func detachLink() {
+        linkExpiry?.cancel()
+        linkedCapture = nil
+    }
+
+    private func link(_ entry: Entry, thumbnail: UIImage?) {
+        linkedCapture = LinkedCapture(entryID: entry.id, isVideo: entry.videoName != nil, thumbnail: thumbnail)
+        linkExpiry?.cancel()
+        linkExpiry = Task { [weak self, linkLifetime] in
+            try? await Task.sleep(for: linkLifetime)
+            guard !Task.isCancelled else { return }
+            self?.linkedCapture = nil
+        }
+    }
+
+    /// Words with no capture of their own. A video keeps its own sound, so a voice note never joins one.
+    private func storeNote(text: String = "", voiceNote: URL? = nil) async -> Bool {
+        if let linkedCapture, voiceNote == nil || !linkedCapture.isVideo,
+           await add(text: text, voiceNote: voiceNote, to: linkedCapture) {
+            return true
+        }
+        return await store(text: text, voiceNote: voiceNote) != nil
+    }
+
+    /// Written onto the stored memory in one step, so indexing that is still running can't put back the copy
+    /// without the note; it indexes the memory again instead. False leaves the note to become a memory of its own:
+    /// the photo was deleted, it got a voice note of its own meanwhile, or the store failed.
+    private func add(text: String, voiceNote: URL?, to linked: LinkedCapture) async -> Bool {
+        isSaving = true
+        saveFailed = false
+        defer { isSaving = false }
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var audioName: String?
+        do {
+            if let voiceNote {
+                audioName = try await dependencies.media.storeAudio(copyingFrom: voiceNote)
+            }
+            let newAudio = audioName
+            let updated = try await dependencies.entries.update(entryID: linked.entryID) { entry in
+                if !words.isEmpty {
+                    entry = entry.replacingNote(with: [entry.text, words].filter { !$0.isEmpty }.joined(separator: "\n"))
+                }
+                if let newAudio, entry.audioName == nil {
+                    entry = entry.attachingVoiceNote(named: newAudio)
+                }
+            }
+            guard let updated, newAudio == nil || updated.audioName == newAudio else {
+                if let audioName { await dependencies.media.deleteAudio(named: audioName) }
+                detachLink()
+                return false
+            }
+            if let voiceNote {
+                try? FileManager.default.removeItem(at: voiceNote)
+            }
+            detachLink()
+            await dependencies.indexingQueue.reindex(updated)
+            return true
+        } catch {
+            if let audioName { await dependencies.media.deleteAudio(named: audioName) }
+            return false
+        }
+    }
+
     /// On failure nothing is left in the store and the temporary files stay, so the draft can retry.
+    /// Any new memory ends a link: the next words are about what was just saved, not the photo before it.
     @discardableResult
-    private func store(text: String = "", photos: [Data] = [], video: URL? = nil, voiceNote: URL? = nil) async -> Bool {
+    private func store(text: String = "", photos: [Data] = [], video: URL? = nil, voiceNote: URL? = nil) async -> Entry? {
         isSaving = true
         saveFailed = false
         defer { isSaving = false }
@@ -182,12 +274,13 @@ final class CaptureViewModel {
                 await dependencies.media.deleteAudio(named: audioName)
             }
             saveFailed = true
-            return false
+            return nil
         }
         for url in [video, voiceNote].compactMap({ $0 }) {
             try? FileManager.default.removeItem(at: url)
         }
+        detachLink()
         await dependencies.indexingQueue.enqueue(entry)
-        return true
+        return entry
     }
 }

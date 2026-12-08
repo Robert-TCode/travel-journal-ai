@@ -191,6 +191,8 @@ public struct DesignSystemCatalog: View {
             dockSample(text: "", voice: .recording(since: .now.addingTimeInterval(-7)), willCancel: false)
             dockSample(text: "", voice: .recording(since: .now.addingTimeInterval(-12)), willCancel: true)
             dockSample(text: "", voice: .idle, willCancel: false, discarded: true)
+            dockSample(text: "", voice: .idle, willCancel: false, linked: true)
+            dockSample(text: "So quiet up here", voice: .idle, willCancel: false, linked: true)
         }
     }
 
@@ -199,7 +201,8 @@ public struct DesignSystemCatalog: View {
         voice: CaptureDock<AnyView>.Voice,
         willCancel: Bool,
         discarded: Bool = false,
-        withPhoto: Bool = false
+        withPhoto: Bool = false,
+        linked: Bool = false
     ) -> some View {
         CaptureDock(
             text: .constant(text),
@@ -215,6 +218,11 @@ public struct DesignSystemCatalog: View {
             discarded: discarded
         ) {
             AnyView(Group {
+                if linked {
+                    LinkedCaptureChip("Adding to this photo", onDetach: {}) {
+                        Sky(phase: .goldenHour, condition: .clear).gradient
+                    }
+                }
                 if withPhoto {
                     Sky(phase: .day, condition: .clear).gradient
                         .frame(width: 52, height: 52)

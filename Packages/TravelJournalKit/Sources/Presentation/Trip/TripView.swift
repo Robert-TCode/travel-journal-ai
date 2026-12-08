@@ -203,6 +203,15 @@ struct TripView: View {
             onVoiceFinish: { Task { await capture.finishVoice() } },
             onVoiceCancel: { Task { await capture.cancelVoice() } }
         ) {
+            if let linked = capture.linkedCapture, !capture.hasAttachments {
+                LinkedCaptureChip(linked.isVideo ? "Adding to this video" : "Adding to this photo", onDetach: capture.detachLink) {
+                    if let thumbnail = linked.thumbnail {
+                        Image(uiImage: thumbnail).resizable().scaledToFill()
+                    } else {
+                        Palette.fill
+                    }
+                }
+            }
             if capture.hasAttachments {
                 DraftAttachments(
                     photos: capture.pendingPhotos,
