@@ -62,6 +62,24 @@ final class SpyEntryRepository: EntryRepository {
         }
     }
 
+    /// Stores the entry and hands it back, as Capture does before it enqueues: indexing only updates stored entries.
+    func saved(_ entry: Entry) async -> Entry {
+        try? await save(entry)
+        return entry
+    }
+
+    func update(_ entry: Entry) async throws -> Bool {
+        stored.withLock { entries in
+            guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return false }
+            entries[index] = entry
+            return true
+        }
+    }
+
+    func delete(entryID: UUID) async throws {
+        stored.withLock { $0.removeAll { $0.id == entryID } }
+    }
+
     func pendingEntries() -> [Entry] {
         entries.filter { $0.indexingStatus == .pending }.sorted { $0.createdAt < $1.createdAt }
     }
@@ -108,6 +126,14 @@ final class SpySearchIndex: EntrySearchIndex {
 
     func index(_ entries: [SearchableEntry]) async throws {
         calls.withLock { $0.append(entries) }
+        if let error { throw error }
+    }
+
+    private let removals = Mutex<[UUID]>([])
+    var removedIDs: [UUID] { removals.withLock { $0 } }
+
+    func remove(entryIDs: [UUID]) async throws {
+        removals.withLock { $0.append(contentsOf: entryIDs) }
         if let error { throw error }
     }
 }

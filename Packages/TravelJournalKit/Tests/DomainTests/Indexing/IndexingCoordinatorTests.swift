@@ -16,7 +16,7 @@ struct IndexingCoordinatorTests {
         )
         let entry = Entry(tripID: UUID(), text: "Walked 20k steps.")
 
-        await sut.enqueue(entry)
+        await sut.enqueue(await repository.saved(entry))
         await sut.waitUntilIdle()
 
         #expect(repository.entries.first?.id == entry.id)
@@ -35,7 +35,7 @@ struct IndexingCoordinatorTests {
             live: LiveIndexing()
         )
 
-        await sut.enqueue(Entry(tripID: UUID(), text: "Some note"))
+        await sut.enqueue(await repository.saved(Entry(tripID: UUID(), text: "Some note")))
         await sut.waitUntilIdle()
 
         #expect(repository.entries.first?.indexingStatus == .failed)
@@ -54,7 +54,7 @@ struct IndexingCoordinatorTests {
             live: LiveIndexing()
         )
 
-        await sut.enqueue(Entry(tripID: UUID(), text: "Fahrt nach Hallstatt."))
+        await sut.enqueue(await repository.saved(Entry(tripID: UUID(), text: "Fahrt nach Hallstatt.")))
         await sut.waitUntilIdle()
 
         #expect(repository.entries.first?.indexingStatus == .failed)
@@ -73,7 +73,7 @@ struct IndexingCoordinatorTests {
             live: LiveIndexing()
         )
 
-        await sut.enqueue(Entry(tripID: UUID(), text: "Some note"))
+        await sut.enqueue(await repository.saved(Entry(tripID: UUID(), text: "Some note")))
         await sut.waitUntilIdle()
 
         #expect(repository.entries.first?.indexingStatus == .pending)
@@ -109,7 +109,7 @@ struct IndexingCoordinatorTests {
             contextProvider: StubContextProvider(context: context),
             transcriber: StubTranscriber(), indexer: indexer, repository: repository, live: LiveIndexing())
 
-        await sut.enqueue(Entry(tripID: UUID(), text: "Black ice cream!"))
+        await sut.enqueue(await repository.saved(Entry(tripID: UUID(), text: "Black ice cream!")))
         await sut.waitUntilIdle()
 
         #expect(indexer.receivedEntries.first?.placeName == "Hakone, Kanagawa")
@@ -128,7 +128,7 @@ struct IndexingCoordinatorTests {
             live: LiveIndexing()
         )
 
-        await sut.enqueue(Entry(tripID: UUID(), text: "Bus leaves at 9."))
+        await sut.enqueue(await repository.saved(Entry(tripID: UUID(), text: "Bus leaves at 9.")))
         await sut.waitUntilIdle()
 
         #expect(repository.entries.first?.placeName == nil)
@@ -169,7 +169,7 @@ struct IndexingCoordinatorTests {
             live: LiveIndexing()
         )
 
-        await sut.enqueue(Entry(tripID: UUID(), text: "", audioName: "note.m4a"))
+        await sut.enqueue(await repository.saved(Entry(tripID: UUID(), text: "", audioName: "note.m4a")))
         await sut.waitUntilIdle()
 
         #expect(indexer.receivedEntries.first?.transcript == "Walked twenty thousand steps")
@@ -188,7 +188,7 @@ struct IndexingCoordinatorTests {
             live: LiveIndexing()
         )
 
-        await sut.enqueue(Entry(tripID: UUID(), text: "", audioName: "note.m4a"))
+        await sut.enqueue(await repository.saved(Entry(tripID: UUID(), text: "", audioName: "note.m4a")))
         await sut.waitUntilIdle()
 
         #expect(repository.entries.first?.transcript == nil)
@@ -208,7 +208,7 @@ struct IndexingCoordinatorTests {
             live: LiveIndexing()
         )
 
-        await sut.enqueue(Entry(tripID: UUID(), text: "", audioName: "note.m4a"))
+        await sut.enqueue(await repository.saved(Entry(tripID: UUID(), text: "", audioName: "note.m4a")))
         await sut.waitUntilIdle()
 
         #expect(indexer.receivedEntries.isEmpty)
@@ -278,7 +278,7 @@ struct IndexingCoordinatorTests {
         )
         let note = Entry(tripID: UUID(), text: "", audioName: "note.m4a")
 
-        await sut.enqueue(note)
+        await sut.enqueue(await repository.saved(note))
         await sut.waitUntilIdle()
 
         #expect(repository.entries.first?.indexingStatus == .pending)
@@ -298,7 +298,7 @@ struct IndexingCoordinatorTests {
             live: LiveIndexing()
         )
 
-        await sut.enqueue(Entry(tripID: UUID(), text: "", videoName: "clip.mov"))
+        await sut.enqueue(await repository.saved(Entry(tripID: UUID(), text: "", videoName: "clip.mov")))
         await sut.waitUntilIdle()
 
         #expect(indexer.receivedEntries.first?.videoTranscript == "This is the ferry to Miyajima")
@@ -319,7 +319,7 @@ struct IndexingCoordinatorTests {
             live: LiveIndexing()
         )
 
-        await sut.enqueue(Entry(tripID: UUID(), text: "", videoName: "clip.mov"))
+        await sut.enqueue(await repository.saved(Entry(tripID: UUID(), text: "", videoName: "clip.mov")))
         await sut.waitUntilIdle()
 
         #expect(indexer.receivedEntries.count == 1)
@@ -340,11 +340,34 @@ struct IndexingCoordinatorTests {
             live: LiveIndexing()
         )
 
-        await sut.enqueue(Entry(tripID: UUID(), text: "", videoName: "clip.mov"))
+        await sut.enqueue(await repository.saved(Entry(tripID: UUID(), text: "", videoName: "clip.mov")))
         await sut.waitUntilIdle()
 
         #expect(indexer.receivedEntries.isEmpty)
         #expect(repository.entries.first?.videoTranscript == nil)
         #expect(repository.entries.first?.indexingStatus == .pending)
+    }
+}
+
+@Suite("IndexingCoordinator and deletion")
+struct IndexingCoordinatorDeletionTests {
+    /// The user may delete a memory while it waits for the model; finishing its indexing must not bring it back.
+    @Test(.timeLimit(.minutes(1)))
+    func anEntryDeletedWhileQueuedStaysDeleted() async throws {
+        let repository = SpyEntryRepository()
+        let sut = IndexingCoordinator(
+            contextProvider: StubContextProvider(),
+            transcriber: StubTranscriber(),
+            indexer: MockEntryIndexer(returning: .success(EntryIndex(tags: ["ramen"], mood: nil))),
+            repository: repository,
+            live: LiveIndexing()
+        )
+        let entry = await repository.saved(Entry(tripID: UUID(), text: "Ramen near the station"))
+
+        await sut.enqueue(entry)
+        try await repository.delete(entryID: entry.id)
+        await sut.waitUntilIdle()
+
+        #expect(repository.entries.isEmpty)
     }
 }

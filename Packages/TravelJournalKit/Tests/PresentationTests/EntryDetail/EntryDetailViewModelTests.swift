@@ -159,3 +159,58 @@ struct EntryDetailViewModelTests {
         #expect(sut.entry?.tags == ["garden"])
     }
 }
+
+@MainActor
+@Suite("EntryDetailViewModel delete")
+struct EntryDetailDeleteTests {
+    private let media = MockMediaStore()
+    private let memory = Entry(tripID: UUID(), text: "", photoNames: ["a.jpg", "b.jpg"], audioName: "voice.m4a", indexingStatus: .done)
+
+    private func makeSUT(entries: MockEntryRepository) async -> (EntryDetailViewModel, Task<Void, Never>) {
+        let trips = FakeTripRepository()
+        let sut = EntryDetailViewModel(route: EntryRoute(entryID: memory.id, tripID: memory.tripID), dependencies: AppDependencies(
+            availability: MockAvailabilityService(),
+            entries: entries,
+            trips: trips,
+            tripLifecycle: TripLifecycle(repository: trips),
+            indexingQueue: MockIndexingQueue(),
+            context: StubContextProvider(),
+            media: media,
+            recorder: MockVoiceRecorder(),
+            liveIndexing: LiveIndexing(),
+            searcher: StubMemorySearcher(),
+            stories: .stub()
+        ))
+        let task = Task { await sut.observeEntry() }
+        entries.send([memory])
+        while sut.entry == nil { await Task.yield() }
+        return (sut, task)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func deletingRemovesTheRecordThenEveryFile() async {
+        let entries = MockEntryRepository()
+        let (sut, observing) = await makeSUT(entries: entries)
+        defer { observing.cancel() }
+
+        await sut.delete()
+
+        #expect(entries.deletedIDs == [memory.id])
+        #expect(media.deletedPhotos == ["a.jpg", "b.jpg", "voice.m4a"])
+        #expect(sut.didDelete)
+        #expect(!sut.deleteFailed)
+    }
+
+    /// The record goes first: if that fails, the memory must still have its files.
+    @Test(.timeLimit(.minutes(1)))
+    func aFailedDeleteKeepsTheFilesAndSaysSo() async {
+        let (sut, observing) = await makeSUT(entries: MockEntryRepository(failing: true))
+        defer { observing.cancel() }
+
+        await sut.delete()
+
+        #expect(media.deletedPhotos.isEmpty)
+        #expect(!sut.didDelete)
+        #expect(sut.deleteFailed)
+    }
+}

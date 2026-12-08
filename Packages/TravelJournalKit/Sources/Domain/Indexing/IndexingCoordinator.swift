@@ -7,6 +7,7 @@ public actor IndexingCoordinator: IndexingQueue {
     private let contextProvider: any EntryContextProvider
     private let transcriber: any Transcriber
     private let indexer: any EntryIndexer
+    /// Written only through `update`: the user may delete an entry while it waits here, and indexing must not bring it back.
     private let repository: any EntryRepository
     private let live: LiveIndexing
     private var queue: [Task<Entry, Never>] = []
@@ -59,7 +60,7 @@ public actor IndexingCoordinator: IndexingQueue {
 
     private func addContext(to entry: Entry) async -> Entry {
         let withContext = entry.applying(await contextProvider.currentContext())
-        try? await repository.save(withContext)
+        try? await repository.update(withContext)
         return withContext
     }
 
@@ -75,7 +76,7 @@ public actor IndexingCoordinator: IndexingQueue {
             transcribed.videoTranscript = try await transcript { try await transcriber.transcribe(videoNamed: videoName) } ?? ""
         }
         if transcribed != entry {
-            try? await repository.save(transcribed)
+            try? await repository.update(transcribed)
         }
         return transcribed
     }
@@ -117,7 +118,7 @@ public actor IndexingCoordinator: IndexingQueue {
         guard entry.hasWrittenNote || entry.hasVisuals else {
             updated.indexingStatus = .failed
             updated.indexingFailure = .noContent
-            try? await repository.save(updated)
+            try? await repository.update(updated)
             return
         }
         let live = live
@@ -136,6 +137,6 @@ public actor IndexingCoordinator: IndexingQueue {
             updated.indexingFailure = .unexpected
         }
         // The original entry is already stored; if this write fails, it simply stays pending.
-        try? await repository.save(updated)
+        try? await repository.update(updated)
     }
 }

@@ -14,4 +14,6 @@ public struct SearchableEntry: Sendable, Equatable {
 /// Makes entries findable. Indexing the same entry again replaces it, so callers never need to check first.
 public protocol EntrySearchIndex: Sendable {
     func index(_ entries: [SearchableEntry]) async throws
+
+    func remove(entryIDs: [UUID]) async throws
 }

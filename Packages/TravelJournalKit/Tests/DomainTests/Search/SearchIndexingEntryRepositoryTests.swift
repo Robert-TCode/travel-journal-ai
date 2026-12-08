@@ -49,4 +49,28 @@ struct SearchIndexingEntryRepositoryTests {
             SearchableEntry(entry: fjord, tripName: "Norway"),
         ]])
     }
+
+    @Test func aDeletedEntryLeavesSearchToo() async throws {
+        let index = SpySearchIndex()
+        let sut = SearchIndexingEntryRepository(base: store, trips: FakeTripRepository(trips: [japan]), searchIndex: index)
+        let entry = Entry(tripID: japan.id, text: "Black ice cream")
+        try await store.save(entry)
+
+        try await sut.delete(entryID: entry.id)
+
+        #expect(store.entries.isEmpty)
+        #expect(index.removedIDs == [entry.id])
+    }
+
+    /// Indexing finishing after a delete must not put the memory back in search results.
+    @Test func updatingADeletedEntryIndexesNothing() async throws {
+        let index = SpySearchIndex()
+        let sut = SearchIndexingEntryRepository(base: store, trips: FakeTripRepository(trips: [japan]), searchIndex: index)
+
+        let updated = try await sut.update(Entry(tripID: japan.id, text: "Gone"))
+
+        #expect(!updated)
+        #expect(store.entries.isEmpty)
+        #expect(index.batches.isEmpty)
+    }
 }

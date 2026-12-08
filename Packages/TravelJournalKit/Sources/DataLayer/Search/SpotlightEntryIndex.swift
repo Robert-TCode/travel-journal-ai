@@ -28,6 +28,16 @@ public struct SpotlightEntryIndex: EntrySearchIndex {
         }
     }
 
+    public func remove(entryIDs: [UUID]) async throws {
+        guard !entryIDs.isEmpty else { return }
+        do {
+            try await CSSearchableIndex(name: Self.indexName).deleteSearchableItems(withIdentifiers: entryIDs.map(\.uuidString))
+        } catch {
+            logger.error("search removal failed: \(String(describing: error), privacy: .public)")
+            throw error
+        }
+    }
+
     func item(for searchable: SearchableEntry) -> CSSearchableItem {
         let entry = searchable.entry
         let attributes = CSSearchableItemAttributeSet(contentType: .text)

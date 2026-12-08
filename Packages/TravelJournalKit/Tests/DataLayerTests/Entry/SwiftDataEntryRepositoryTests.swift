@@ -109,4 +109,29 @@ struct SwiftDataEntryRepositoryTests {
 
         #expect(await updates.next()?.count == 2)
     }
+
+    @Test func updateNeverInsertsAMissingEntry() async throws {
+        let sut = try JournalStore.inMemory().entries
+
+        let updated = try await sut.update(Entry(tripID: tripID, text: "deleted meanwhile"))
+
+        #expect(!updated)
+        var updates = await sut.entryUpdates(tripID: tripID).makeAsyncIterator()
+        #expect(await updates.next() == [])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func deletingAnEntryTellsObservers() async throws {
+        let sut = try JournalStore.inMemory().entries
+        let kept = Entry(tripID: tripID, text: "kept", createdAt: Date(timeIntervalSince1970: 100))
+        let removed = Entry(tripID: tripID, text: "removed", createdAt: Date(timeIntervalSince1970: 200))
+        try await sut.save(kept)
+        try await sut.save(removed)
+        var updates = await sut.entryUpdates(tripID: tripID).makeAsyncIterator()
+        #expect(await updates.next()?.count == 2)
+
+        try await sut.delete(entryID: removed.id)
+
+        #expect(await updates.next() == [kept])
+    }
 }

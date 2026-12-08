@@ -8,6 +8,10 @@ struct PreviewEntryRepository: EntryRepository {
         try await Task.sleep(for: .milliseconds(500))
     }
 
+    func update(_ entry: Entry) async throws -> Bool { true }
+
+    func delete(entryID: UUID) async throws {}
+
     func entryUpdates(tripID: UUID) -> AsyncStream<[Entry]> {
         single(sampleEntries.filter { $0.tripID == tripID })
     }

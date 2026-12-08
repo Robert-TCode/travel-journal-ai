@@ -22,6 +22,10 @@ final class EntryDetailViewModel {
     private(set) var askFailure: MemoryAnswerError?
     private(set) var saveAnswerFailed = false
     private(set) var tagEditFailed = false
+    /// Settable so the alert that reports it can be dismissed.
+    var deleteFailed = false
+    /// Set once the memory is gone, so the screen can close itself.
+    private(set) var didDelete = false
 
     init(route: EntryRoute, dependencies: AppDependencies) {
         self.route = route
@@ -144,6 +148,17 @@ final class EntryDetailViewModel {
             self.entry = updated
         } catch {
             tagEditFailed = true
+        }
+    }
+
+    func delete() async {
+        guard let entry, !didDelete else { return }
+        deleteFailed = false
+        do {
+            try await EntryDeletion(entries: dependencies.entries, media: dependencies.media).delete(entry)
+            didDelete = true
+        } catch {
+            deleteFailed = true
         }
     }
 

@@ -74,7 +74,7 @@ struct LiveIndexingTests {
         let entry = Entry(tripID: UUID(), text: "Ramen near the station")
         let sut = coordinator(indexer)
 
-        await sut.enqueue(entry)
+        await sut.enqueue(await repository.saved(entry))
         await sut.waitUntilIdle()
 
         #expect(indexer.wasIndexing == true)
@@ -91,7 +91,7 @@ struct LiveIndexingTests {
         let entry = Entry(tripID: UUID(), text: "Ramen near the station")
 
         let sut = coordinator(indexer)
-        await sut.enqueue(entry)
+        await sut.enqueue(await repository.saved(entry))
         await sut.waitUntilIdle()
 
         #expect(indexer.previews.map { $0?.tags } == [["ram"], ["ramen", "gyoza"]])
@@ -114,7 +114,7 @@ struct LiveIndexingTests {
         let entry = Entry(tripID: UUID(), text: "Black ice cream!", nearbyPlaces: ["Owakudani"])
         let sut = coordinator(indexer)
 
-        await sut.enqueue(entry)
+        await sut.enqueue(await repository.saved(entry))
         await sut.waitUntilIdle()
 
         #expect(indexer.previews.first??.tags == ["black ice cream"])
@@ -132,7 +132,7 @@ struct LiveIndexingTests {
         let entry = Entry(tripID: UUID(), text: "Ferry to Miyajima")
         let sut = coordinator(indexer)
 
-        await sut.enqueue(entry)
+        await sut.enqueue(await repository.saved(entry))
         await sut.waitUntilIdle()
 
         #expect(indexer.previews.first??.tags == ["ferry"])

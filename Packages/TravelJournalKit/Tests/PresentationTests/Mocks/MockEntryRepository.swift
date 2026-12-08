@@ -31,6 +31,19 @@ final class MockEntryRepository: EntryRepository {
 
     var savedEntries: [Entry] { saved.withLock { $0 } }
 
+    private let deleted = Mutex<[UUID]>([])
+    var deletedIDs: [UUID] { deleted.withLock { $0 } }
+
+    func update(_ entry: Entry) async throws -> Bool {
+        try await save(entry)
+        return true
+    }
+
+    func delete(entryID: UUID) async throws {
+        if shouldFail { throw MockRepositoryError() }
+        deleted.withLock { $0.append(entryID) }
+    }
+
     func save(_ entry: Entry) async throws {
         if shouldFail { throw MockRepositoryError() }
         saved.withLock { $0.append(entry) }

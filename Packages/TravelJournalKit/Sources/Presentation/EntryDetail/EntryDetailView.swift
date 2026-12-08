@@ -7,7 +7,9 @@ import SwiftUI
 struct EntryDetailView: View {
     @State private var viewModel: EntryDetailViewModel
     @State private var isRecordingVoice = false
+    @State private var confirmingDelete = false
     @Environment(LiveIndexing.self) private var live: LiveIndexing?
+    @Environment(\.dismiss) private var dismiss
 
     init(route: EntryRoute, dependencies: AppDependencies) {
         _viewModel = State(initialValue: EntryDetailViewModel(route: route, dependencies: dependencies))
@@ -27,6 +29,26 @@ struct EntryDetailView: View {
         .dsScreenBackground()
         .navigationBarTitleDisplayMode(.inline)
         .task { await viewModel.observeEntry() }
+        .toolbar {
+            if viewModel.entry != nil {
+                Menu("More", systemImage: "ellipsis") {
+                    Button("Delete Memory", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+                }
+            }
+        }
+        .confirmationDialog("Delete this memory?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete Memory", role: .destructive) {
+                Task { await viewModel.delete() }
+            }
+        } message: {
+            Text("It's removed from this trip and from search. Copies in your photo library stay.")
+        }
+        .alert("Couldn't delete this memory.", isPresented: $viewModel.deleteFailed) {
+            Button("OK", role: .cancel) {}
+        }
+        .onChange(of: viewModel.didDelete) { _, deleted in
+            if deleted { dismiss() }
+        }
         .sheet(isPresented: $isRecordingVoice) {
             VoiceRecorderView(
                 recording: viewModel.voice,

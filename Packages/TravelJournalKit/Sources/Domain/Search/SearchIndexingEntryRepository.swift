@@ -16,6 +16,24 @@ public struct SearchIndexingEntryRepository: EntryRepository {
 
     public func save(_ entry: Entry) async throws {
         try await base.save(entry)
+        await index(entry)
+    }
+
+    @discardableResult
+    public func update(_ entry: Entry) async throws -> Bool {
+        // A deleted entry stays out of search too.
+        guard try await base.update(entry) else { return false }
+        await index(entry)
+        return true
+    }
+
+    /// A stale search entry is harmless if removing it fails: results are mapped to stored entries, and a missing one is skipped.
+    public func delete(entryID: UUID) async throws {
+        try await base.delete(entryID: entryID)
+        try? await searchIndex.remove(entryIDs: [entryID])
+    }
+
+    private func index(_ entry: Entry) async {
         let tripName = try? await trips.trip(withID: entry.tripID)?.name
         try? await searchIndex.index([SearchableEntry(entry: entry, tripName: tripName)])
     }
