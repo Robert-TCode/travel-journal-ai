@@ -12,6 +12,8 @@ public struct DesignSystemCatalog: View {
                 buttons
                 labels
                 cards
+                timeline
+                captureDock
                 EmptyStateView(
                     systemImage: "safari",
                     title: "Going somewhere?",
@@ -131,6 +133,88 @@ public struct DesignSystemCatalog: View {
             .padding(Spacing.s)
             .dsSurface()
         }
+    }
+
+    private var timeline: some View {
+        let golden = Sky(phase: .goldenHour, condition: .clear)
+        let cloudyDay = Sky(phase: .day, condition: .cloudy)
+        let night = Sky(phase: .night, condition: .clear)
+        return VStack(alignment: .leading, spacing: 0) {
+            SectionHeader("Timeline")
+                .padding(.bottom, Spacing.s)
+            DayHeader("Day 3", detail: "Hakone", sky: golden, rail: .startsHere)
+            TimelineRow {
+                HStack(spacing: Spacing.m) {
+                    RoundPhoto { golden.gradient }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Owakudani").font(.dsBody.weight(.semibold)).foregroundStyle(Palette.ink)
+                        HStack { TagChip("ice cream"); MoodLabel("amazed") }
+                    }
+                }
+                .padding(.vertical, Spacing.s)
+            }
+            TimelineRow {
+                QuoteText("Black ice cream! Tastes like plain vanilla, looks like lava.", sky: golden)
+                    .padding(.vertical, Spacing.s)
+            }
+            TimelineRow {
+                HStack(spacing: Spacing.m) {
+                    PhotoStack(count: 5) { index in
+                        [cloudyDay, golden, night][index % 3].gradient
+                    }
+                    Text("Ropeway over the crater").font(.dsMeta).foregroundStyle(Palette.secondaryInk)
+                }
+                .padding(.vertical, Spacing.s)
+            }
+            DayHeader("Day 4", detail: "Today · Kyoto", sky: night, isToday: true)
+            TimelineRow {
+                HStack(spacing: Spacing.m) {
+                    PhotoStack(count: 3) { index in [cloudyDay, golden, night][index].gradient }
+                    Text("Fushimi Inari").font(.dsMeta).foregroundStyle(Palette.secondaryInk)
+                }
+                .padding(.vertical, Spacing.s)
+            }
+            TimelineRow {
+                QuoteText("Night walk in Gion, lanterns everywhere.", sky: night)
+                    .padding(.vertical, Spacing.s)
+            }
+            DayHeader("Day 1", detail: "Unknown sky", sky: .unknown, rail: .endsHere)
+                .padding(.top, Spacing.l)
+        }
+    }
+
+    private var captureDock: some View {
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            SectionHeader("Capture dock")
+            dockSample(text: "", voice: .idle, willCancel: false)
+            dockSample(text: "Matcha soft serve, way too sweet", voice: .idle, willCancel: false, withPhoto: true)
+            dockSample(text: "", voice: .recording(since: .now.addingTimeInterval(-7)), willCancel: false)
+            dockSample(text: "", voice: .recording(since: .now.addingTimeInterval(-12)), willCancel: true)
+        }
+    }
+
+    private func dockSample(text: String, voice: CaptureDock<AnyView>.Voice, willCancel: Bool, withPhoto: Bool = false) -> some View {
+        CaptureDock(
+            text: .constant(text),
+            prompt: "What happened?",
+            voice: voice,
+            onSave: text.isEmpty && !withPhoto ? nil : {},
+            onPhoto: {},
+            onVideo: {},
+            onVoiceBegin: {},
+            onVoiceFinish: {},
+            onVoiceCancel: {},
+            willCancel: willCancel
+        ) {
+            AnyView(Group {
+                if withPhoto {
+                    Sky(phase: .day, condition: .clear).gradient
+                        .frame(width: 52, height: 52)
+                        .clipShape(RoundedRectangle(cornerRadius: Radius.thumbnail, style: .continuous))
+                }
+            })
+        }
+        .clipShape(RoundedRectangle(cornerRadius: Radius.field, style: .continuous))
     }
 
     private func name(of sky: Sky) -> String {
