@@ -49,6 +49,10 @@ flowchart LR
   once, with the finished index.
 - **Categories for search.** Besides specific tags, the model picks up to four categories from a fixed list of 38
   (food, drink, beach, train…), and the device's weather and time of day are indexed as plain words.
+- **Tags are editable.** A wrong tag hurts search, so the user can remove it or add their own from the memory's
+  screen. Typed tags are cleaned like the model's (trimmed, lowercased, no duplicates), the mood stays a choice from
+  its fixed list, and editing waits until indexing is done so its final save can't undo the edit. Saving re-indexes
+  the memory in Spotlight.
 
 ## How search works
 
@@ -144,7 +148,7 @@ stories: my own journal on the same iPhone. Details, raw tables and what each ru
 - [x] Trip screen with a story, on device or by Claude through a key-holding relay
 - [x] Trip mosaic
 - [x] Videos: keyframes and on-device transcription of their speech
-- [ ] Editable tags
+- [x] Editable tags
 - [x] "Ask about this memory" with Claude, and a switch between on-device and Claude
 - [ ] Evaluation across models
 
