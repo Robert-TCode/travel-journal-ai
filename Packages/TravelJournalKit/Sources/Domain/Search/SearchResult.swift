@@ -23,4 +23,10 @@ public struct SearchResult: Sendable, Equatable, Identifiable {
             return SearchResult(entry: entry, tripName: tripNames[entry.tripID])
         }
     }
+
+    /// One trip's results first, then the rest, each part in the searcher's order.
+    public static func prioritizing(_ results: [SearchResult], tripID: UUID?) -> [SearchResult] {
+        guard let tripID else { return results }
+        return results.filter { $0.entry.tripID == tripID } + results.filter { $0.entry.tripID != tripID }
+    }
 }

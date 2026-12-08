@@ -23,4 +23,15 @@ struct SearchResultTests {
 
         #expect(results.map(\.entry) == [ramen])
     }
+
+    @Test func oneTripsResultsComeFirstEachInTheSearchersOrder() {
+        let norway = Trip(name: "Norway")
+        let fjord = SearchResult(entry: Entry(tripID: norway.id, text: "Fjord"), tripName: "Norway")
+        let temple = SearchResult(entry: Entry(tripID: japan.id, text: "Temple"), tripName: "Japan")
+        let ferry = SearchResult(entry: Entry(tripID: norway.id, text: "Ferry"), tripName: "Norway")
+        let shrine = SearchResult(entry: Entry(tripID: japan.id, text: "Shrine"), tripName: "Japan")
+
+        #expect(SearchResult.prioritizing([fjord, temple, ferry, shrine], tripID: japan.id) == [temple, shrine, fjord, ferry])
+        #expect(SearchResult.prioritizing([fjord, temple], tripID: nil) == [fjord, temple])
+    }
 }

@@ -29,9 +29,22 @@ public actor TripLifecycle {
         return trip
     }
 
+    /// Starts from the stored trip, so a screen holding an older copy can't undo a rename.
     public func end(_ trip: Trip, at date: Date = .now) async throws {
-        var ended = trip
+        var ended = try await repository.trip(withID: trip.id) ?? trip
+        guard ended.isOngoing else { return }
         ended.endedAt = date
         try await repository.save(ended)
+    }
+
+    /// Starts from the stored trip, so renaming can't bring back an ongoing state the trip has left.
+    @discardableResult
+    public func rename(_ trip: Trip, to name: String) async throws -> Trip {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw TripLifecycleError.emptyName }
+        var renamed = try await repository.trip(withID: trip.id) ?? trip
+        renamed.name = trimmed
+        try await repository.save(renamed)
+        return renamed
     }
 }

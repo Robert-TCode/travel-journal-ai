@@ -17,3 +17,14 @@ extension Entry {
         !photoNames.isEmpty || videoName != nil
     }
 }
+
+extension Entry {
+    /// Indexing starts over so tags and search learn the new words; the old tags stay until it finishes.
+    public func replacingNote(with text: String) -> Entry {
+        var entry = self
+        entry.text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        entry.indexingStatus = .pending
+        entry.indexingFailure = nil
+        return entry
+    }
+}
