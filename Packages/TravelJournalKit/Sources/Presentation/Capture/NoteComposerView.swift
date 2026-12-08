@@ -113,7 +113,8 @@ struct NoteComposerView: View {
     @ViewBuilder
     private var saveStatus: some View {
         if viewModel.didSave {
-            StatusLabel("Saved. Tags will follow.", systemImage: "checkmark.circle")
+            // With smart tags off, the banner above already says why no tags come; promising them would contradict it.
+            StatusLabel(viewModel.availability == .available ? "Saved. Tags will follow." : "Saved.", systemImage: "checkmark.circle")
         } else if viewModel.voice.tooShort && !viewModel.hasPendingVisuals {
             StatusLabel("Too short to save. Speak a little longer.", systemImage: "waveform.slash")
         } else if viewModel.saveFailed {
