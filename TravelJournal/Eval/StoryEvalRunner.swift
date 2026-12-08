@@ -4,9 +4,9 @@ import Domain
 import Foundation
 import Observation
 
-/// Writes the story of every trip on this phone with each writer (on device, and Claude only with `-withClaude`) and reports
-/// them side by side to Documents/StoryEval/report.md, without saving anything. On the device because the simulator's
-/// on-device model fails on stories.
+/// Writes the recap of every trip on this phone with each writer (on device, PCC when available, Claude only with
+/// `-withClaude`) and reports them side by side to Documents/StoryEval/report.md, without saving anything. On the device
+/// because the simulator's on-device model fails on recaps.
 /// The report quotes the journal's stories: it is personal and stays out of the repo.
 @MainActor @Observable
 final class StoryEvalRunner: EvalRunner {
@@ -28,6 +28,10 @@ final class StoryEvalRunner: EvalRunner {
         let allTrips = await first(of: trips.tripUpdates())
         let allEntries = await first(of: entries.allEntryUpdates())
         var writers: [(name: String, writer: any TripStoryWriter)] = [("On device", FoundationModelsTripStoryWriter())]
+        let pcc = PrivateCloudComputeTripStoryWriter()
+        if pcc.isAvailable {
+            writers.append(("Private Cloud Compute", pcc))
+        }
         // Claude calls cost real tokens, so they only run when asked for explicitly.
         if ProcessInfo.processInfo.arguments.contains("-withClaude"), let claude = ClaudeConfiguration.services()?.storyWriter {
             writers.append(("Claude Opus 5.5", claude))
@@ -45,12 +49,15 @@ final class StoryEvalRunner: EvalRunner {
                     let milliseconds = Int(start.duration(to: clock.now) / .milliseconds(1))
                     let titles = Dictionary(tripEntries.map { ($0.id, SpotlightEntryIndex.title(for: $0)) }, uniquingKeysWith: { first, _ in first })
                     let highlights = draft.highlights.map { "- \(titles[$0.entryID] ?? "?"): \($0.caption)" }
+                    let days = draft.dayNames.map { "- Day \($0.day): \($0.name)" }
                     sections.append("""
                         ## \(trip.name), \(name): \(tripEntries.count) entries, \(milliseconds) ms, thermal \(ProcessInfo.processInfo.thermalState.label)
 
                         **\(draft.title)**
 
                         \(draft.text)
+
+                        \(days.joined(separator: "\n"))
 
                         \(highlights.joined(separator: "\n"))
                         """)

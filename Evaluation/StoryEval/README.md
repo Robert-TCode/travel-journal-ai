@@ -1,7 +1,8 @@
 # Story eval
 
-Writes the story of every trip on a connected iPhone with each writer (on device, and Claude Opus 5.5 through the
-relay when it is configured), without saving it, and reports title, story, highlights and latency side by side. It runs in the Debug app (`-storyEval`): in the simulator the same request failed
+Writes the recap of every trip on a connected iPhone with each writer (on device, Private Cloud Compute when the app
+can use it, and Claude Opus 5.5 through the relay when it is configured), without saving it, and reports title, intro,
+day names, highlights and latency side by side. It runs in the Debug app (`-storyEval`): in the simulator the same request failed
 (`LanguageModelError -1`, `ModelManagerError 1026`) while text indexing worked.
 
 ```
@@ -12,6 +13,9 @@ CLAUDE=1 Evaluation/StoryEval/run-device.sh <device identifier>   # also Claude:
 The report quotes the journal: `report-*.md` is ignored by git, and results below describe it without quoting.
 
 ## Results
+
+These runs predate the recap: the schema asked for a story of a few paragraphs, with no day names. They still hold
+for grounding and latency; the recap needs its own run.
 
 Two trips (1 and 4 entries), iPhone 17, iOS 27, on-device model.
 

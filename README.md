@@ -2,7 +2,7 @@
 
 A travel journal for iPhone that understands your memories on device.
 
-You capture a moment in a tap or two: a note, a photo or a video taken right then, a voice message. The app saves it right away. Then Apple's
+You capture a moment in a tap or two: a note, a photo or a video taken right then, a voice note. The app saves it right away. Then Apple's
 on-device model quietly tags it, so later you can find it by asking in plain words: *"the black ice cream"*,
 *"best views from my Norway trip"*.
 
@@ -18,12 +18,21 @@ on-device model quietly tags it, so later you can find it by asking in plain wor
   and given to the model as context. The model only picks from what it sees and what it was given.
 - **On device by default.** Nothing goes to a cloud model unless you ask for it, and the UI says so.
 
+## The app
+
+Three screens. **Trips** lists every trip as a card in the sky it saw most. A **trip** is a timeline: a day at a time,
+round photos, your words as quotes, and photos taken moments apart in one spot shown as one stack. A **memory** shows
+one capture with its tags, note and voice note, all editable. Search is a sheet over all trips, reachable from Trips
+and from the trip you're on. With a trip under way, the app opens straight into it, scrolled to today.
+
 ## Capturing a memory
 
-One tap starts each kind of memory. **Photo** and **Video** open the camera straight in that mode: memories are taken
-live, not imported. **Voice note** records one on its own. A photo gets a "Say something about this photo" prompt right
-under it, and what you say is saved with it, so a photo can carry its story without typing. A video needs no prompt:
-its own sound is transcribed. What you take is also copied to your photo library, like the Camera app does.
+The ongoing trip has a capture dock at the bottom: a "What happened?" field, **Photo**, **Video**, and a **Voice**
+button you hold to record (release keeps it, slide away cancels). Photos and videos are taken live, never imported,
+and also copied to your photo library like the Camera app does. With nothing typed, a capture is saved the moment it's
+taken. Once you've started typing, captures join that note and Save stores them together; ✕ on one splits it off as a
+memory of its own. A video's own sound is transcribed. A note or a voice note can be added to a photo later, from its
+memory screen. Ending the trip saves whatever is still in the dock first.
 
 ## How an entry gets indexed
 
@@ -72,23 +81,26 @@ result always opens a real memory.
 The same searcher also runs on Claude (see [Choosing the model](#choosing-the-model)): one `LanguageModelSession`
 type, a different `LanguageModel`, and a larger budget for what Spotlight returns, since Claude's context isn't 8k.
 
-## Trip story
+## Trip recap
 
-Opening a trip shows its memories by day and a **Tell the story** button. The on-device model writes a short story
-and picks highlights, again only from the trip's own entries. The story is stored with a fingerprint of the entries,
-so it opens instantly next time and offers an update once something changed. It never writes on its own: every story
-is a tap.
+An ended trip offers a **recap** on top of its timeline: a title, a short intro, a name for each day and a few starred
+moments. It adds around your memories and never rewrites them: your words and photos stay as they are. Day names can
+only name days that have memories, and stars only real entries, both through the schema. The recap is stored with the
+IDs of the entries it was written from, so it opens instantly and offers an update once a memory is added. It never
+writes on its own: every recap is a tap, and the screen says where the notes go before it.
 
-Two writers sit behind one protocol, and the composition root picks one:
+Three writers sit behind one protocol:
 
-- **On device** (default): the 8k-context model retells only what the notes say.
+- **Private Cloud Compute**, Apple's larger server model, when the app and device can use it. It needs an entitlement;
+  without one, the app falls back on its own, checked on every recap.
+- **On device**: the 8k-context model retells only what the notes say, trimming long notes until the journal fits.
 - **Claude Opus 5.5**, through Anthropic's [ClaudeForFoundationModels](https://github.com/anthropics/ClaudeForFoundationModels)
-  package: the same `LanguageModelSession`, schema and highlights, plus a little well-known context about the places
-  and dishes the notes name. Requests go through a small Cloudflare Worker ([`Proxy/`](Proxy/README.md)) that holds
-  the API key, so the app ships none. The screen says where the notes go before the tap.
+  package: the same `LanguageModelSession` and schema, plus a little well-known context about the places and dishes the
+  notes name. Requests go through a small Cloudflare Worker ([`Proxy/`](Proxy/README.md)) that holds the API key, so
+  the app ships none.
 
-Private Cloud Compute and Claude's App Attest sign-in both need a paid Apple Developer membership, which this project
-does without.
+Claude's App Attest sign-in and the PCC entitlement both need a paid Apple Developer membership, which this project
+does without for now: recaps currently run on device.
 
 ## Ask about this memory
 
@@ -106,11 +118,12 @@ configured show a switch on the Trips screen ("On device" / "Claude"), read on e
 | Feature | Switch off | Switch on |
 |---|---|---|
 | Search | On device | Claude, and the results say so |
-| Trip story | On device | Claude, and the button's note says so before the tap |
+| Trip recap | Private Cloud Compute when available, else on device | Claude, and the button's note says so before the tap |
 | Ask about this memory | Hidden | Claude |
 
-Routing is a small Domain type per feature (`RoutedMemorySearcher`, `RoutedTripStoryWriter`) over a
-`CloudModelSwitch` protocol, so it is unit-tested without either model.
+Routing is a small Domain type per feature (`RoutedMemorySearcher`, `RoutedTripStoryWriter`, and
+`FallbackTripStoryWriter` for PCC or on device) over a `CloudModelSwitch` protocol, so it is unit-tested without any
+model.
 
 ## What I measured
 
@@ -145,11 +158,12 @@ stories: my own journal on the same iPhone. Details, raw tables and what each ru
 - [x] Voice notes with on-device transcription
 - [x] Live tags while you watch
 - [x] Search across memories (Core Spotlight, local RAG), with an on-device eval
-- [x] Trip screen with a story, on device or by Claude through a key-holding relay
-- [x] Trip mosaic
+- [x] Trip story, on device or by Claude through a key-holding relay
 - [x] Videos: keyframes and on-device transcription of their speech
 - [x] Editable tags
 - [x] "Ask about this memory" with Claude, and a switch between on-device and Claude
+- [x] Redesign: one timeline per trip with a capture dock, search as a sheet, editable notes
+- [x] Recap with day names, on Private Cloud Compute when available
 - [ ] Evaluation across models
 
 ## Architecture
@@ -166,7 +180,7 @@ Evaluation/
   PromptLab/                   Scores prompt changes against the real model on the Mac
   PhotoEval/                   Runs the app's indexer on photos on a real iPhone
   SearchEval/                  Runs search on the iPhone's own journal
-  StoryEval/                   Writes every trip's story on the iPhone, on device and with Claude
+  StoryEval/                   Writes every trip's recap on the iPhone, on device, PCC and Claude
 Proxy/                         Cloudflare Worker that relays the app's Claude requests and holds the API key
 ```
 
@@ -176,7 +190,7 @@ the indexing and retry logic is tested without a model.
 ## Running it
 
 Requirements: Xcode 27 with the iOS 27 SDK, and an iPhone with Apple Intelligence turned on. The simulator runs the
-app and text indexing, but has no image model, and search and stories failed there: the evals run on the iPhone.
+app and text indexing, but has no image model, and search and recaps failed there: the evals run on the iPhone.
 
 1. Copy `Config/Signing.local.example.xcconfig` to `Config/Signing.local.xcconfig` and set your team ID and bundle ID.
 2. Open `TravelJournal.xcodeproj` and run the `TravelJournal` scheme.
@@ -189,7 +203,7 @@ xcodebuild test -project TravelJournal.xcodeproj -scheme TravelJournal -destinat
 
 ## Privacy
 
-Indexing, search and on-device stories run on the phone, and so does transcription of voice notes and videos. No API keys ship in the app. Entries are in the phone's Spotlight index, so they also show up in the system search, on the phone only.
+Indexing, search and on-device recaps run on the phone, and so does transcription of voice notes and videos. No API keys ship in the app. Entries are in the phone's Spotlight index, so they also show up in the system search, on the phone only.
 Photos and videos taken in the app are also copied to your photo library, like the Camera app does. The app asks for add-only access: it can put photos in the library but never read it.
 
 What does leave the phone when you save an entry, only if location is allowed and there is a network:
@@ -199,13 +213,14 @@ What does leave the phone when you save an entry, only if location is allowed an
 | Coordinates | Apple Maps (MapKit) | Place name, and landmarks within 300 m |
 | Coordinates | [Open-Meteo](https://open-meteo.com) (no account, no key) | Weather, sunrise and sunset at that moment |
 
-Only when the model switch is on Claude, and only for the request you make:
+Only for the request you make, and the screen says where it goes before it does:
 
 | You | Data | Sent to | Why |
 |---|---|---|---|
-| Tap **Tell the story** | The trip's notes, transcripts, tags, places and dates (no photos) | The app's relay on Cloudflare, then Anthropic's API | Claude writes the story |
-| Search | Your question, and the notes, tags, places and dates of the memories Spotlight finds for it | Same | Claude picks the matching memories |
-| Ask about a memory | Your question, and that memory's note, transcript, tags, place and date (no photo) | Same | Claude answers |
+| Tap **Make a recap** (PCC available, switch off) | The trip's notes, transcripts, tags, places and dates (no photos) | Apple's Private Cloud Compute | Apple's server model writes the recap |
+| Tap **Make a recap** (switch on Claude) | Same | The app's relay on Cloudflare, then Anthropic's API | Claude writes the recap |
+| Search (switch on Claude) | Your question, and the notes, tags, places and dates of the memories Spotlight finds for it | The relay, then Anthropic's API | Claude picks the matching memories |
+| Ask about a memory (switch on Claude) | Your question, and that memory's note, transcript, tags, place and date (no photo) | The relay, then Anthropic's API | Claude answers |
 
 The relay passes requests through without storing them. Nothing else is sent: no photos, no identifiers.
 
