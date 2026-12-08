@@ -2,7 +2,7 @@ import Domain
 import Foundation
 import SwiftData
 
-/// Highlights are stored as two parallel arrays: SwiftData stores arrays of strings natively, and the pair stays readable.
+/// Highlights and day names are each stored as two parallel arrays: SwiftData stores arrays of strings natively, and the pair stays readable.
 @Model
 final class TripStoryRecord {
     @Attribute(.unique) var tripID: UUID
@@ -10,6 +10,8 @@ final class TripStoryRecord {
     var text: String
     var highlightEntryIDs: [String] = []
     var highlightCaptions: [String] = []
+    var dayNumbers: [Int] = []
+    var dayNames: [String] = []
     var writer: String
     var entryIDs: [String] = []
     var createdAt: Date
@@ -28,6 +30,8 @@ final class TripStoryRecord {
         text = story.text
         highlightEntryIDs = story.highlights.map(\.entryID.uuidString)
         highlightCaptions = story.highlights.map(\.caption)
+        dayNumbers = story.dayNames.map(\.day)
+        dayNames = story.dayNames.map(\.name)
         writer = story.writer.rawValue
         entryIDs = story.entryIDs.map(\.uuidString).sorted()
         createdAt = story.createdAt
@@ -38,6 +42,7 @@ final class TripStoryRecord {
             tripID: tripID,
             title: title,
             text: text,
+            dayNames: zip(dayNumbers, dayNames).map { TripStory.DayName(day: $0, name: $1) },
             highlights: zip(highlightEntryIDs, highlightCaptions).compactMap { id, caption in
                 UUID(uuidString: id).map { TripStory.Highlight(entryID: $0, caption: caption) }
             },

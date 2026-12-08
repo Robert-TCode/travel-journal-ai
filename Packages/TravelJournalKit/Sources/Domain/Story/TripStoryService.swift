@@ -32,11 +32,15 @@ public struct TripStoryService: Sendable {
         }
         let draft = try await writer.write(trip: trip, entries: ordered)
         let known = Set(ordered.map(\.id))
+        let days = Set(ordered.map { trip.dayNumber(of: $0.createdAt) })
         var seen = Set<UUID>()
+        var namedDays = Set<Int>()
         let story = TripStory(
             tripID: trip.id,
             title: draft.title,
             text: draft.text,
+            // A name for a day without memories would label nothing; one per day.
+            dayNames: draft.dayNames.filter { days.contains($0.day) && namedDays.insert($0.day).inserted },
             // A highlight must open a real entry; anything else is dropped rather than shown broken.
             highlights: draft.highlights.filter { known.contains($0.entryID) && seen.insert($0.entryID).inserted },
             writer: writer.writer,

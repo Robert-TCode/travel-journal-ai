@@ -128,4 +128,24 @@ struct TripStoryServiceTests {
             try await sut.writeStory(for: trip, entries: [])
         }
     }
+
+    /// A day name must label a day that has memories, once.
+    @Test func keepsOnlyOneNamePerDayThatHasMemories() async throws {
+        let trip = Trip(name: "Japan", startedAt: Date(timeIntervalSince1970: 0))
+        let entries = [
+            Entry(tripID: trip.id, text: "Arrival", createdAt: Date(timeIntervalSince1970: 60)),
+            Entry(tripID: trip.id, text: "Temple", createdAt: Date(timeIntervalSince1970: 3 * 86_400 + 60)),
+        ]
+        let sut = makeSUT { _ in
+            TripStory.Draft(title: "T", text: "S", dayNames: [
+                .init(day: 1, name: "Landing"), .init(day: 2, name: "No memories"),
+                .init(day: 4, name: "Temples"), .init(day: 4, name: "Again"),
+            ], highlights: [])
+        }
+
+        let story = try await sut.writeStory(for: trip, entries: entries)
+
+        #expect(story.dayNames == [.init(day: 1, name: "Landing"), .init(day: 4, name: "Temples")])
+        #expect(story.name(ofDay: 4) == "Temples")
+    }
 }

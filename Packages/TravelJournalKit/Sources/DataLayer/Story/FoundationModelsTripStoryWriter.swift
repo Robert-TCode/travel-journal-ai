@@ -21,7 +21,7 @@ public final class FoundationModelsTripStoryWriter: TripStoryWriter {
         do {
             let (journal, noteLength) = try await fittingJournal(for: trip, entries: entries)
             let session = LanguageModelSession(model: model, instructions: StoryPrompt.Style.retellOnly.instructions)
-            let response = try await session.respond(to: journal, schema: StoryPrompt.schema(entryCount: entries.count, style: .retellOnly))
+            let response = try await session.respond(to: journal, schema: StoryPrompt.schema(entryCount: entries.count, dayNumbers: StoryPrompt.dayNumbers(for: trip, entries: entries), style: .retellOnly))
             let draft = try StoryPrompt.draft(from: response.content, entries: entries)
             logger.info("""
                 story: \(entries.count) entries\(noteLength.map { ", notes trimmed to \($0) characters" } ?? "", privacy: .public), \
@@ -39,9 +39,9 @@ public final class FoundationModelsTripStoryWriter: TripStoryWriter {
     private func fittingJournal(for trip: Trip, entries: [Entry]) async throws -> (String, Int?) {
         // The schema grows by one label per entry, so a long trip's schema takes real room too.
         let fixed = try await model.tokenCount(for: Instructions(StoryPrompt.Style.retellOnly.instructions))
-            + model.tokenCount(for: StoryPrompt.schema(entryCount: entries.count, style: .retellOnly))
+            + model.tokenCount(for: StoryPrompt.schema(entryCount: entries.count, dayNumbers: StoryPrompt.dayNumbers(for: trip, entries: entries), style: .retellOnly))
         let budget = model.contextSize - StoryPrompt.responseReserve - fixed
-        for noteLength in [nil, 300, 150, 60] as [Int?] {
+        for noteLength in StoryPrompt.noteLengths {
             let journal = StoryPrompt.journal(for: trip, entries: entries, noteLength: noteLength)
             if try await model.tokenCount(for: journal) <= budget {
                 return (journal, noteLength)
@@ -49,5 +49,4 @@ public final class FoundationModelsTripStoryWriter: TripStoryWriter {
         }
         throw TripStoryError.tooLong
     }
-
 }

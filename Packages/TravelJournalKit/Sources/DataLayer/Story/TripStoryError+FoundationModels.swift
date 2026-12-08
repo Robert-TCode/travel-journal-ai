@@ -19,6 +19,13 @@ extension TripStoryError {
             case .unsupportedCapability, .unsupportedTranscriptContent, .unsupportedGenerationGuide: self = .unexpected
             @unknown default: self = .unexpected
             }
+        case let error as PrivateCloudComputeLanguageModel.Error:
+            switch error {
+            case .networkFailure: self = .offline
+            // The daily quota resets, and the service comes back: later can work.
+            case .quotaLimitReached, .serviceUnavailable: self = .notReady
+            @unknown default: self = .unexpected
+            }
         case SystemLanguageModel.Error.assetsUnavailable, LanguageModelSession.Error.concurrentRequests:
             self = .notReady
         case let error as ClaudeError:

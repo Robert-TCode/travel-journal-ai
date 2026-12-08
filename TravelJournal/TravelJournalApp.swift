@@ -50,12 +50,17 @@ struct TravelJournalApp: App {
             liveIndexing: liveIndexing,
             searcher: RoutedMemorySearcher(onDevice: FoundationModelsMemorySearcher(), cloud: claude?.searcher, cloudSwitch: cloudSwitch),
             stories: TripStoryService(
-                writer: RoutedTripStoryWriter(onDevice: FoundationModelsTripStoryWriter(), cloud: claude?.storyWriter, cloudSwitch: cloudSwitch),
+                writer: RoutedTripStoryWriter(standard: Self.recapWriter(), cloud: claude?.storyWriter, cloudSwitch: cloudSwitch),
                 repository: store.stories
             ),
             cloudSwitch: cloudSwitch,
             answerer: claude?.answerer
         )
+    }
+
+    private static func recapWriter() -> any TripStoryWriter {
+        let pcc = PrivateCloudComputeTripStoryWriter()
+        return FallbackTripStoryWriter(preferred: pcc, fallback: FoundationModelsTripStoryWriter(), isPreferredAvailable: { pcc.isAvailable })
     }
 
     var body: some Scene {

@@ -50,18 +50,27 @@ struct StoryPromptTests {
         #expect(StoryPrompt.journal(for: trip, entries: sneaky, calendar: calendar).components(separatedBy: "</journal>").count == 2)
     }
 
-    @Test func highlightsCanOnlyNameTheListedEntries() throws {
-        let json = String(decoding: try JSONEncoder().encode(try StoryPrompt.schema(entryCount: 2, style: .retellOnly)), as: UTF8.self)
+    @Test func highlightsAndDayNamesCanOnlyNameWhatIsListed() throws {
+        let json = String(decoding: try JSONEncoder().encode(try StoryPrompt.schema(entryCount: 2, dayNumbers: [1, 4], style: .retellOnly)), as: UTF8.self)
 
         #expect(json.contains("\"e2\""))
         #expect(!json.contains("\"e3\""))
+        #expect(json.contains("\"Day 4\""))
+        #expect(!json.contains("\"Day 2\""))
+    }
+
+    @Test func listsTheDaysThatHaveEntries() {
+        #expect(StoryPrompt.dayNumbers(for: trip, entries: entries() + entries(), calendar: calendar) == [1, 2])
     }
 
     @Test func readsTheDraftAndMapsLabelsToEntries() throws {
         let entries = entries()
         let content = GeneratedContent(properties: [
             "title": "Steam and ice cream",
-            "story": "You went to Owakudani.",
+            "intro": "You went to Owakudani.",
+            "days": [
+                GeneratedContent(properties: ["day": "Day 1", "name": "Steam and black eggs"]),
+            ],
             "highlights": [
                 GeneratedContent(properties: ["entry": "e1", "caption": "Black ice cream"]),
                 GeneratedContent(properties: ["entry": "e9", "caption": "Not an entry"]),
@@ -73,6 +82,7 @@ struct StoryPromptTests {
         #expect(draft == TripStory.Draft(
             title: "Steam and ice cream",
             text: "You went to Owakudani.",
+            dayNames: [.init(day: 1, name: "Steam and black eggs")],
             highlights: [.init(entryID: entries[0].id, caption: "Black ice cream")]
         ))
     }

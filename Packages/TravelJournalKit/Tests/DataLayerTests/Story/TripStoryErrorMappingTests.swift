@@ -42,4 +42,10 @@ struct TripStoryErrorMappingTests {
     @Test func noConnectionIsOffline() {
         #expect(TripStoryError(URLError(.notConnectedToInternet)) == .offline)
     }
+
+    /// Private Cloud Compute: no network is offline; a spent daily quota or a busy service passes with time.
+    @Test func privateCloudComputeFailuresSayWhetherLaterHelps() {
+        #expect(TripStoryError(PrivateCloudComputeLanguageModel.Error.networkFailure(.init(debugDescription: ""))) == .offline)
+        #expect(TripStoryError(PrivateCloudComputeLanguageModel.Error.quotaLimitReached(.init(debugDescription: ""))) == .notReady)
+    }
 }

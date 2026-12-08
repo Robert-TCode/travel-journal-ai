@@ -10,6 +10,7 @@ struct SwiftDataTripStoryRepositoryTests {
         let tripID = UUID()
         let first = TripStory(
             tripID: tripID, title: "First", text: "Text",
+            dayNames: [.init(day: 1, name: "Landing"), .init(day: 3, name: "Temples")],
             highlights: [.init(entryID: UUID(), caption: "Ramen")],
             writer: .onDevice, entryIDs: [UUID(), UUID()], createdAt: Date(timeIntervalSince1970: 100)
         )
