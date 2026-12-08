@@ -15,3 +15,12 @@ public struct Trip: Sendable, Hashable, Identifiable {
 
     public var isOngoing: Bool { endedAt == nil }
 }
+
+extension Trip {
+    /// 1 on the day the trip started, counted in calendar days so every screen calls a day the same.
+    /// Never below 1: a clock change can stamp an entry slightly before the trip's start.
+    public func dayNumber(of date: Date, calendar: Calendar = .current) -> Int {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: startedAt), to: calendar.startOfDay(for: date)).day ?? 0
+        return max(days, 0) + 1
+    }
+}

@@ -55,9 +55,9 @@ enum StoryPrompt {
         let days = Dictionary(grouping: entries.indices, by: { calendar.startOfDay(for: entries[$0].createdAt) })
         let english = Locale(identifier: "en_US")
         var lines = ["Trip: \(trip.name)"]
-        for (dayNumber, day) in days.keys.sorted().enumerated() {
+        for day in days.keys.sorted() {
             lines.append("")
-            lines.append("Day \(dayNumber + 1), \(day.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(english)))")
+            lines.append("Day \(trip.dayNumber(of: day, calendar: calendar)), \(day.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(english)))")
             for index in days[day]!.sorted() {
                 lines.append("\(label(at: index)): " + line(for: entries[index], noteLength: noteLength))
             }

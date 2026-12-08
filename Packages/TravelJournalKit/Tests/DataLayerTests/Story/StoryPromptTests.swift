@@ -6,7 +6,7 @@ import Testing
 
 @Suite("Story prompt")
 struct StoryPromptTests {
-    private let trip = Trip(name: "Japan")
+    private let trip = Trip(name: "Japan", startedAt: Date(timeIntervalSince1970: 1_795_000_000))
     private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

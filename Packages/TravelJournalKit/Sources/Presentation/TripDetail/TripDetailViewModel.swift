@@ -42,8 +42,8 @@ final class TripDetailViewModel {
 
     func days(calendar: Calendar = .current) -> [Day] {
         let grouped = Dictionary(grouping: entries) { calendar.startOfDay(for: $0.createdAt) }
-        return grouped.keys.sorted().enumerated().map { index, date in
-            Day(number: index + 1, date: date, entries: grouped[date] ?? [])
+        return grouped.keys.sorted().map { date in
+            Day(number: trip.dayNumber(of: date, calendar: calendar), date: date, entries: grouped[date] ?? [])
         }
     }
 

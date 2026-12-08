@@ -117,12 +117,6 @@ final class CaptureViewModel {
         pendingVideo = nil
     }
 
-    /// 1 on the day the trip started.
-    func dayNumber(of trip: Trip, today: Date = .now, calendar: Calendar = .current) -> Int {
-        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: trip.startedAt), to: calendar.startOfDay(for: today)).day ?? 0
-        return days + 1
-    }
-
     /// Runs until the calling task is cancelled (SwiftUI cancels `.task` when the view disappears).
     func observeAvailability() async {
         for await availability in dependencies.availability.availabilityUpdates() {

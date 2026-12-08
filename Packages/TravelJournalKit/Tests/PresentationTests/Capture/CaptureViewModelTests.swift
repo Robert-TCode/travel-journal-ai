@@ -109,16 +109,6 @@ struct CaptureViewModelTripTests {
 
         #expect(sut.tripNameDraft == "Japan")
     }
-
-    @Test func countsTripDaysFromOne() {
-        let sut = makeSUT()
-        let calendar = Calendar(identifier: .gregorian)
-        let start = calendar.date(from: DateComponents(year: 2026, month: 11, day: 20, hour: 22))!
-        let trip = Trip(name: "Japan", startedAt: start)
-
-        #expect(sut.dayNumber(of: trip, today: start, calendar: calendar) == 1)
-        #expect(sut.dayNumber(of: trip, today: calendar.date(byAdding: .hour, value: 3, to: start)!, calendar: calendar) == 2)
-    }
 }
 
 @MainActor

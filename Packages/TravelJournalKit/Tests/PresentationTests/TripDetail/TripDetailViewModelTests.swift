@@ -8,7 +8,7 @@ private struct ModelBusy: Error {}
 @MainActor
 @Suite("TripDetailViewModel")
 struct TripDetailViewModelTests {
-    private let trip = Trip(name: "Japan")
+    private let trip = Trip(name: "Japan", startedAt: Date(timeIntervalSince1970: 1_795_000_000))
     private let entries = MockEntryRepository()
 
     private func makeSUT(stories: TripStoryService = .stub()) -> TripDetailViewModel {
@@ -36,17 +36,18 @@ struct TripDetailViewModelTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func groupsEntriesByDayOldestFirst() async {
+    func groupsEntriesByDayOldestFirstNumberedFromTheTripStart() async {
         let calendar = Calendar(identifier: .gregorian)
         let dayOne = Entry(tripID: trip.id, text: "Arrival", createdAt: Date(timeIntervalSince1970: 1_795_000_000))
-        let dayTwo = Entry(tripID: trip.id, text: "Temple", createdAt: Date(timeIntervalSince1970: 1_795_090_000))
+        let dayFour = Entry(tripID: trip.id, text: "Temple", createdAt: Date(timeIntervalSince1970: 1_795_000_000 + 3 * 86_400))
         let sut = makeSUT()
-        let task = await observing(sut, [dayTwo, dayOne])
+        let task = await observing(sut, [dayFour, dayOne])
         defer { task.cancel() }
 
         let days = sut.days(calendar: calendar)
 
-        #expect(days.map(\.number) == [1, 2])
+        // Days without memories still count, so "Day 4" here is "Day 4" on Capture too.
+        #expect(days.map(\.number) == [1, 4])
         #expect(days.map { $0.entries.map(\.text) } == [["Arrival"], ["Temple"]])
     }
 

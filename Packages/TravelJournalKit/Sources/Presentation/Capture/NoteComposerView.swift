@@ -52,7 +52,7 @@ struct NoteComposerView: View {
     }
 
     private var subtitle: String {
-        let day = "Day \(viewModel.dayNumber(of: trip))"
+        let day = "Day \(trip.dayNumber(of: .now))"
         guard let place = viewModel.recentEntries.first?.placeName else { return day }
         return "\(day) · \(place)"
     }
