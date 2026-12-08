@@ -2,18 +2,30 @@ import SwiftUI
 
 public struct TagChip: View {
     let text: String
+    let onRemove: (() -> Void)?
 
-    public init(_ text: String) {
+    /// With `onRemove`, the chip carries its own remove button, so editing needs no separate list.
+    public init(_ text: String, onRemove: (() -> Void)? = nil) {
         self.text = text
+        self.onRemove = onRemove
     }
 
     public var body: some View {
-        Text(text)
-            .font(.dsMeta)
-            .foregroundStyle(Palette.ink)
-            .padding(.horizontal, Spacing.s)
-            .padding(.vertical, 3)
-            .background(Palette.fill, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
+        HStack(spacing: Spacing.xs) {
+            Text(text)
+            if let onRemove {
+                Button("Remove \(text)", systemImage: "xmark", action: onRemove)
+                    .labelStyle(.iconOnly)
+                    .font(.dsMeta.weight(.semibold))
+                    .foregroundStyle(Palette.secondaryInk)
+                    .buttonStyle(.plain)
+            }
+        }
+        .font(.dsMeta)
+        .foregroundStyle(Palette.ink)
+        .padding(.horizontal, Spacing.s)
+        .padding(.vertical, 3)
+        .background(Palette.fill, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
     }
 }
 

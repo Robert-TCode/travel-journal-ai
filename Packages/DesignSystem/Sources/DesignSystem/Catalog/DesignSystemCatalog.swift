@@ -91,6 +91,10 @@ public struct DesignSystemCatalog: View {
                 TagChip("hiking")
                 MoodLabel("amazed")
             }
+            HStack {
+                TagChip("ramen", onRemove: {})
+                TagChip("onsen", onRemove: {})
+            }
             HStack(spacing: Spacing.l) {
                 StatusLabel("Tagging…", systemImage: "sparkles")
                 StatusLabel("Not tagged", systemImage: "tag.slash")
