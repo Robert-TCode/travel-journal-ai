@@ -20,6 +20,8 @@ public struct CaptureDock<Accessory: View>: View {
     let accessory: Accessory
 
     @State private var willCancel: Bool
+    /// Set when a recording is slid away, so the dock shows it going to the bin before the field comes back.
+    @State private var discardedAt: Date?
 
     /// - Parameters:
     ///   - onSave: Nil hides the save button, e.g. while the draft is empty.
@@ -39,11 +41,11 @@ public struct CaptureDock<Accessory: View>: View {
         self.init(
             text: text, prompt: prompt, voice: voice, onSave: onSave, onPhoto: onPhoto, onVideo: onVideo,
             onVoiceBegin: onVoiceBegin, onVoiceFinish: onVoiceFinish, onVoiceCancel: onVoiceCancel,
-            willCancel: false, accessory: accessory
+            willCancel: false, discarded: false, accessory: accessory
         )
     }
 
-    /// `willCancel` lets the catalog show the cancel state without a finger on the screen.
+    /// `willCancel` and `discarded` let the catalog show those states without a finger on the screen.
     init(
         text: Binding<String>,
         prompt: String,
@@ -55,6 +57,7 @@ public struct CaptureDock<Accessory: View>: View {
         onVoiceFinish: @escaping () -> Void,
         onVoiceCancel: @escaping () -> Void,
         willCancel: Bool,
+        discarded: Bool,
         @ViewBuilder accessory: () -> Accessory
     ) {
         _text = text
@@ -68,6 +71,7 @@ public struct CaptureDock<Accessory: View>: View {
         self.onVoiceCancel = onVoiceCancel
         self.accessory = accessory()
         _willCancel = State(initialValue: willCancel)
+        _discardedAt = State(initialValue: discarded ? .now : nil)
     }
 
     public var body: some View {
@@ -76,6 +80,12 @@ public struct CaptureDock<Accessory: View>: View {
             HStack(alignment: .bottom, spacing: Spacing.s) {
                 if case .recording(let since) = voice {
                     RecordingStrip(since: since, willCancel: willCancel)
+                } else if let discardedAt {
+                    DiscardStrip()
+                        .task(id: discardedAt) {
+                            try? await Task.sleep(for: .seconds(1.2))
+                            self.discardedAt = nil
+                        }
                 } else {
                     field
                     Button("Photo", systemImage: "camera", action: onPhoto)
@@ -88,7 +98,10 @@ public struct CaptureDock<Accessory: View>: View {
                     willCancel: $willCancel,
                     onBegin: onVoiceBegin,
                     onFinish: onVoiceFinish,
-                    onCancel: onVoiceCancel
+                    onCancel: {
+                        if voice != .idle { discardedAt = .now }
+                        onVoiceCancel()
+                    }
                 )
             }
         }
@@ -99,6 +112,7 @@ public struct CaptureDock<Accessory: View>: View {
             Rectangle().fill(Palette.separator).frame(height: 0.5)
         }
         .animation(.snappy(duration: 0.2), value: voice)
+        .animation(.snappy(duration: 0.2), value: discardedAt)
     }
 
     private var field: some View {
@@ -171,6 +185,43 @@ struct RecordingStrip: View {
         .padding(.horizontal, Spacing.m)
         .frame(minHeight: Size.iconAction)
         .background(Palette.fill, in: RoundedRectangle(cornerRadius: Size.iconAction / 2, style: .continuous))
+    }
+}
+
+/// Shown for a moment after a recording is slid away: the mic drops into the bin.
+struct DiscardStrip: View {
+    @State private var dropped = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: Spacing.s) {
+            Image(systemName: dropped ? "trash.fill" : "trash")
+                .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce, value: dropped)
+                .foregroundStyle(Palette.secondaryInk)
+                .frame(width: 20)
+                .overlay {
+                    if !reduceMotion {
+                        Image(systemName: "mic.fill")
+                            .foregroundStyle(Palette.accent)
+                            .offset(x: dropped ? 0 : 140, y: dropped ? 0 : -10)
+                            .scaleEffect(dropped ? 0.2 : 1)
+                            .opacity(dropped ? 0 : 1)
+                    }
+                }
+            Text("Voice note discarded")
+                .font(.dsBody)
+                .foregroundStyle(Palette.secondaryInk)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Spacing.m)
+        .frame(minHeight: Size.iconAction)
+        .background(Palette.fill, in: RoundedRectangle(cornerRadius: Size.iconAction / 2, style: .continuous))
+        .sensoryFeedback(.impact(weight: .light), trigger: dropped)
+        .accessibilityElement(children: .combine)
+        .onAppear {
+            withAnimation(.easeIn(duration: 0.35)) { dropped = true }
+        }
     }
 }
 

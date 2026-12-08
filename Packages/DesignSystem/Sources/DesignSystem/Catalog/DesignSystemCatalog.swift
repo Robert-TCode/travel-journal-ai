@@ -190,10 +190,17 @@ public struct DesignSystemCatalog: View {
             dockSample(text: "Matcha soft serve, way too sweet", voice: .idle, willCancel: false, withPhoto: true)
             dockSample(text: "", voice: .recording(since: .now.addingTimeInterval(-7)), willCancel: false)
             dockSample(text: "", voice: .recording(since: .now.addingTimeInterval(-12)), willCancel: true)
+            dockSample(text: "", voice: .idle, willCancel: false, discarded: true)
         }
     }
 
-    private func dockSample(text: String, voice: CaptureDock<AnyView>.Voice, willCancel: Bool, withPhoto: Bool = false) -> some View {
+    private func dockSample(
+        text: String,
+        voice: CaptureDock<AnyView>.Voice,
+        willCancel: Bool,
+        discarded: Bool = false,
+        withPhoto: Bool = false
+    ) -> some View {
         CaptureDock(
             text: .constant(text),
             prompt: "What happened?",
@@ -204,7 +211,8 @@ public struct DesignSystemCatalog: View {
             onVoiceBegin: {},
             onVoiceFinish: {},
             onVoiceCancel: {},
-            willCancel: willCancel
+            willCancel: willCancel,
+            discarded: discarded
         ) {
             AnyView(Group {
                 if withPhoto {

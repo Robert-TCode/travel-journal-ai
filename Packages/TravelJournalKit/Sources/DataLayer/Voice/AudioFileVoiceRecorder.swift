@@ -14,11 +14,16 @@ public final class AudioFileVoiceRecorder: VoiceRecorder {
     public nonisolated init() {}
 
     public func start() async throws {
+        let clock = ContinuousClock()
+        let begin = clock.now
         isStarting = true
         cancelledWhileStarting = false
         defer { isStarting = false }
-        guard await AVAudioApplication.requestRecordPermission() else {
-            throw VoiceRecorderError.microphoneAccessDenied
+        // Asking again when already granted still costs a round trip before every recording.
+        if AVAudioApplication.shared.recordPermission != .granted {
+            guard await AVAudioApplication.requestRecordPermission() else {
+                throw VoiceRecorderError.microphoneAccessDenied
+            }
         }
         do {
             try await Self.activateSession()
@@ -46,6 +51,7 @@ public final class AudioFileVoiceRecorder: VoiceRecorder {
             throw VoiceRecorderError.couldNotStart
         }
         self.recorder = recorder
+        logger.info("recording started in \(Int(begin.duration(to: clock.now) / .milliseconds(1))) ms")
     }
 
     public func stop() async -> URL? {
@@ -76,7 +82,9 @@ public final class AudioFileVoiceRecorder: VoiceRecorder {
     private static func activateSession() async throws {
         let session = AVAudioSession.sharedInstance()
         // A real iPhone rejects .spokenAudio (a playback mode) with .record, error -50; the simulator accepts it.
-        try session.setCategory(.record, mode: .default)
+        if session.category != .record || session.mode != .default {
+            try session.setCategory(.record, mode: .default)
+        }
         // The synchronous setActive blocks the main thread long enough that the recording sheet seemed not to open.
         guard try await session.activate(options: []) else { throw VoiceRecorderError.couldNotStart }
     }

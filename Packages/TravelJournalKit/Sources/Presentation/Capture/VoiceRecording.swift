@@ -22,14 +22,18 @@ final class VoiceRecording {
         microphoneDenied = false
         failed = false
         tooShort = false
+        // Shown as recording from the press: waiting for the audio session made the button feel slow to respond.
+        startedAt = .now
         do {
             try await recorder.start()
-            startedAt = .now
         } catch VoiceRecorderError.microphoneAccessDenied {
+            startedAt = nil
             microphoneDenied = true
         } catch is CancellationError {
-            // The user closed the sheet before recording began; nothing went wrong.
+            // Cancelled before recording began; nothing went wrong.
+            startedAt = nil
         } catch {
+            startedAt = nil
             failed = true
         }
     }
