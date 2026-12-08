@@ -161,6 +161,100 @@ struct EntryDetailViewModelTests {
 }
 
 @MainActor
+@Suite("EntryDetailViewModel note")
+struct EntryDetailNoteTests {
+    private let entries = MockEntryRepository()
+    private let queue = MockIndexingQueue()
+
+    private func makeSUT(showing entry: Entry, entries: MockEntryRepository? = nil) async -> (EntryDetailViewModel, Task<Void, Never>) {
+        let entries = entries ?? self.entries
+        let sut = EntryDetailViewModel(
+            route: EntryRoute(entryID: entry.id, tripID: entry.tripID),
+            dependencies: .test(entries: entries, indexingQueue: queue)
+        )
+        let task = Task { await sut.observeEntry() }
+        entries.send([entry])
+        while sut.entry == nil { await Task.yield() }
+        return (sut, task)
+    }
+
+    /// The words are stored verbatim (trimmed) and the memory is indexed again, so its tags and search know them.
+    @Test(.timeLimit(.minutes(1)))
+    func aNoteAddedToAPhotoIsSavedAndIndexedAgain() async {
+        let photo = Entry(tripID: UUID(), text: "", photoNames: ["garden.jpg"], tags: ["garden"], indexingStatus: .done)
+        let (sut, observing) = await makeSUT(showing: photo)
+        defer { observing.cancel() }
+
+        let closes = await sut.saveNote("  Moss everywhere  ")
+
+        #expect(closes)
+        #expect(entries.savedEntries.first?.text == "Moss everywhere")
+        #expect(entries.savedEntries.first?.indexingStatus == .pending)
+        #expect(entries.savedEntries.first?.tags == ["garden"])
+        #expect(queue.reindexedEntries.map(\.id) == [photo.id])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func unchangedWordsSaveNothing() async {
+        let note = Entry(tripID: UUID(), text: "Ramen", indexingStatus: .done)
+        let (sut, observing) = await makeSUT(showing: note)
+        defer { observing.cancel() }
+
+        #expect(await sut.saveNote("Ramen "))
+        #expect(entries.savedEntries.isEmpty)
+        #expect(queue.reindexedEntries.isEmpty)
+    }
+
+    /// A memory that is only words can't be emptied: that would leave nothing to remember.
+    @Test(.timeLimit(.minutes(1)))
+    func aNoteOnlyMemoryCannotBeEmptied() async {
+        let note = Entry(tripID: UUID(), text: "Ramen", indexingStatus: .done)
+        let (sut, observing) = await makeSUT(showing: note)
+        defer { observing.cancel() }
+
+        #expect(!sut.noteCanBeEmpty)
+        #expect(await sut.saveNote("   ") == false)
+        #expect(entries.savedEntries.isEmpty)
+    }
+
+    /// With a photo left, the words can go: the editor allows an empty Save.
+    @Test(.timeLimit(.minutes(1)))
+    func aPhotoMemorysNoteCanBeEmptied() async {
+        let photo = Entry(tripID: UUID(), text: "Moss", photoNames: ["garden.jpg"], indexingStatus: .done)
+        let (sut, observing) = await makeSUT(showing: photo)
+        defer { observing.cancel() }
+
+        #expect(sut.noteCanBeEmpty)
+        #expect(await sut.saveNote(""))
+        #expect(entries.savedEntries.first?.text == "")
+    }
+
+    /// Indexing saves its own copy when it finishes, which would undo the edit.
+    @Test(.timeLimit(.minutes(1)))
+    func theNoteCantBeEditedWhileIndexingRuns() async {
+        let pending = Entry(tripID: UUID(), text: "Ramen", indexingStatus: .pending)
+        let (sut, observing) = await makeSUT(showing: pending)
+        defer { observing.cancel() }
+
+        #expect(!sut.canEditNote)
+        #expect(await sut.saveNote("Udon") == false)
+        #expect(entries.savedEntries.isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aFailedSaveKeepsTheEditorOpenAndSaysSo() async {
+        let failing = MockEntryRepository(failing: true)
+        let note = Entry(tripID: UUID(), text: "Ramen", indexingStatus: .done)
+        let (sut, observing) = await makeSUT(showing: note, entries: failing)
+        defer { observing.cancel() }
+
+        #expect(await sut.saveNote("Udon") == false)
+        #expect(sut.noteEditFailed)
+        #expect(queue.reindexedEntries.isEmpty)
+    }
+}
+
+@MainActor
 @Suite("EntryDetailViewModel delete")
 struct EntryDetailDeleteTests {
     private let media = MockMediaStore()

@@ -16,4 +16,9 @@ enum EntryTimestamp {
         }
         return "\(date.formatted(style)) · \(time)"
     }
+
+    /// The time alone, for places where the day is already said, like under a day's header.
+    static func time(of date: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
+        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone))
+    }
 }

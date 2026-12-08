@@ -35,8 +35,8 @@ struct ModelSwitchMenu: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(usesCloud
-                ? "Search and stories run on this iPhone again, and questions about a memory are hidden."
-                : "Search, stories and questions about a memory go through the relay to Claude. Every request costs money.")
+                ? "Search runs on this iPhone again, recaps go back to Apple's models, and questions about a memory are hidden."
+                : "Search, recaps and questions about a memory go through the relay to Claude. Every request costs money.")
         }
     }
 

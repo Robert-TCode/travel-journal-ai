@@ -5,15 +5,20 @@ import Synchronization
 /// Behaves like a real store: keeps trips newest first and notifies every observer on save.
 /// `ongoingTrip()` yields a few times so concurrent callers can interleave, as with a real store.
 final class FakeTripRepository: TripRepository {
-    private let state: Mutex<(trips: [Trip], observers: [AsyncStream<[Trip]>.Continuation])>
+    struct SaveFailed: Error {}
 
-    init(trips: [Trip] = []) {
+    private let state: Mutex<(trips: [Trip], observers: [AsyncStream<[Trip]>.Continuation])>
+    private let failing: Bool
+
+    init(trips: [Trip] = [], failing: Bool = false) {
         state = Mutex((trips, []))
+        self.failing = failing
     }
 
     var trips: [Trip] { state.withLock { $0.trips } }
 
     func save(_ trip: Trip) async throws {
+        if failing { throw SaveFailed() }
         state.withLock { state in
             if let index = state.trips.firstIndex(where: { $0.id == trip.id }) {
                 state.trips[index] = trip

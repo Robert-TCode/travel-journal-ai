@@ -6,38 +6,28 @@ import Testing
 private struct SearchFailed: Error {}
 
 @MainActor
-@Suite("Trips search")
-struct TripsSearchTests {
+@Suite("Search")
+struct SearchViewModelTests {
     private let japan = Trip(name: "Japan")
+    private let norway = Trip(name: "Norway", endedAt: .now)
     private let entries = MockEntryRepository()
 
-    private func makeSUT(searcher: any MemorySearcher, cloudSwitch: any CloudModelSwitch = OnDeviceOnly()) -> TripsViewModel {
-        let trips = FakeTripRepository(trips: [japan])
-        return TripsViewModel(dependencies: AppDependencies(
-            availability: MockAvailabilityService(),
-            entries: entries,
-            trips: trips,
-            tripLifecycle: TripLifecycle(repository: trips),
-            indexingQueue: MockIndexingQueue(),
-            context: StubContextProvider(),
-            media: MockMediaStore(),
-            recorder: MockVoiceRecorder(),
-            liveIndexing: LiveIndexing(),
-            searcher: searcher,
-            stories: .stub(),
-            cloudSwitch: cloudSwitch
-        ))
+    private func makeSUT(searcher: any MemorySearcher, cloudSwitch: any CloudModelSwitch = OnDeviceOnly(), currentTripID: UUID? = nil) -> SearchViewModel {
+        SearchViewModel(
+            dependencies: .test(entries: entries, trips: FakeTripRepository(trips: [japan, norway]), searcher: searcher, cloudSwitch: cloudSwitch),
+            currentTripID: currentTripID
+        )
     }
 
     /// Starts observing and waits until the view model holds the given entries. Cancel the returned task when done.
-    private func observing(_ sut: TripsViewModel, _ stored: [Entry]) async -> Task<Void, Never> {
+    private func observing(_ sut: SearchViewModel, _ stored: [Entry]) async -> Task<Void, Never> {
         let task = Task {
             async let trips: Void = sut.observeTrips()
             async let entries: Void = sut.observeEntries()
             _ = await (trips, entries)
         }
         entries.send(stored)
-        while sut.summaries.first?.memoryCount != stored.count { await Task.yield() }
+        while sut.entries.count != stored.count { await Task.yield() }
         return task
     }
 
@@ -50,9 +40,9 @@ struct TripsSearchTests {
         defer { task.cancel() }
 
         sut.query = "black ice cream"
-        await sut.submitSearch()
+        await sut.submit()
 
-        #expect(sut.search == .results([
+        #expect(sut.state == .results([
             SearchResult(entry: iceCream, tripName: "Japan"),
             SearchResult(entry: ramen, tripName: "Japan"),
         ]))
@@ -65,27 +55,27 @@ struct TripsSearchTests {
         defer { task.cancel() }
 
         sut.query = "skiing"
-        await sut.submitSearch()
+        await sut.submit()
 
-        #expect(sut.search == .results([]))
+        #expect(sut.state == .results([]))
     }
 
     @Test func aSearcherErrorShowsFailed() async {
         let sut = makeSUT(searcher: StubMemorySearcher(result: .failure(SearchFailed())))
 
         sut.query = "ramen"
-        await sut.submitSearch()
+        await sut.submit()
 
-        #expect(sut.search == .failed)
+        #expect(sut.state == .failed)
     }
 
     @Test func aBlankQueryClearsInsteadOfSearching() async {
         let sut = makeSUT(searcher: StubMemorySearcher(result: .failure(SearchFailed())))
 
         sut.query = "   "
-        await sut.submitSearch()
+        await sut.submit()
 
-        #expect(sut.search == .idle)
+        #expect(sut.state == .idle)
         #expect(sut.query.isEmpty)
     }
 
@@ -97,14 +87,14 @@ struct TripsSearchTests {
         let task = await observing(sut, [ramen])
         defer { task.cancel() }
         sut.query = "ramen"
-        await sut.submitSearch()
+        await sut.submit()
 
         ramen.tags = ["ramen", "noodles"]
         entries.send([ramen])
-        while sut.search != .results([SearchResult(entry: ramen, tripName: "Japan")]) { await Task.yield() }
+        while sut.state != .results([SearchResult(entry: ramen, tripName: "Japan")]) { await Task.yield() }
 
-        sut.clearSearch()
-        #expect(sut.search == .idle)
+        sut.clear()
+        #expect(sut.state == .idle)
     }
 
     /// Editing the field after submitting must not leave the screen waiting forever.
@@ -117,13 +107,13 @@ struct TripsSearchTests {
         defer { task.cancel() }
 
         sut.query = "ramen"
-        let searching = Task { await sut.submitSearch() }
+        let searching = Task { await sut.submit() }
         while await searcher.pendingCount == 0 { await Task.yield() }
         sut.query = "ramen noodles"
         await searcher.release(with: .success([ramen.id]))
         await searching.value
 
-        #expect(sut.search == .results([SearchResult(entry: ramen, tripName: "Japan")]))
+        #expect(sut.state == .results([SearchResult(entry: ramen, tripName: "Japan")]))
     }
 
     /// An older search finishing late, with a result or an error, never replaces the newer one.
@@ -136,19 +126,19 @@ struct TripsSearchTests {
         defer { task.cancel() }
 
         sut.query = "temple"
-        let first = Task { await sut.submitSearch() }
+        let first = Task { await sut.submit() }
         while await searcher.pendingCount == 0 { await Task.yield() }
         sut.query = "ramen"
-        let second = Task { await sut.submitSearch() }
+        let second = Task { await sut.submit() }
         while await searcher.pendingCount < 2 { await Task.yield() }
 
         await searcher.release(with: .failure(SearchFailed()))
         await first.value
-        #expect(sut.search == .searching)
+        #expect(sut.state == .searching)
 
         await searcher.release(with: .success([ramen.id]))
         await second.value
-        #expect(sut.search == .results([SearchResult(entry: ramen, tripName: "Japan")]))
+        #expect(sut.state == .results([SearchResult(entry: ramen, tripName: "Japan")]))
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -157,13 +147,13 @@ struct TripsSearchTests {
         let sut = makeSUT(searcher: searcher)
 
         sut.query = "ramen"
-        let searching = Task { await sut.submitSearch() }
+        let searching = Task { await sut.submit() }
         while await searcher.pendingCount == 0 { await Task.yield() }
-        sut.clearSearch()
+        sut.clear()
         await searcher.release(with: .success([UUID()]))
         await searching.value
 
-        #expect(sut.search == .idle)
+        #expect(sut.state == .idle)
     }
 
     /// The results say which model found them, read when the search starts so a flip mid-search can't mislabel them.
@@ -173,11 +163,29 @@ struct TripsSearchTests {
         let sut = makeSUT(searcher: StubMemorySearcher(), cloudSwitch: toggle)
 
         sut.query = "ice cream"
-        await sut.submitSearch()
+        await sut.submit()
         #expect(sut.searchedWithCloud)
 
         toggle.usesCloud = false
-        await sut.submitSearch()
+        await sut.submit()
         #expect(!sut.searchedWithCloud)
+    }
+
+    /// Opened from a trip, that trip's results come first; the rest keep the searcher's order after them.
+    @Test(.timeLimit(.minutes(1)))
+    func theCurrentTripsResultsComeFirst() async {
+        let fjord = Entry(tripID: norway.id, text: "Fjord view")
+        let temple = Entry(tripID: japan.id, text: "Temple view")
+        let sut = makeSUT(searcher: StubMemorySearcher(result: .success([fjord.id, temple.id])), currentTripID: japan.id)
+        let task = await observing(sut, [fjord, temple])
+        defer { task.cancel() }
+
+        sut.query = "views"
+        await sut.submit()
+
+        #expect(sut.state == .results([
+            SearchResult(entry: temple, tripName: "Japan"),
+            SearchResult(entry: fjord, tripName: "Norway"),
+        ]))
     }
 }

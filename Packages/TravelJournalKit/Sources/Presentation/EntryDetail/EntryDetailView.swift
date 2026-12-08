@@ -8,6 +8,7 @@ struct EntryDetailView: View {
     @State private var viewModel: EntryDetailViewModel
     @State private var isRecordingVoice = false
     @State private var confirmingDelete = false
+    @State private var isEditingNote = false
     @Environment(LiveIndexing.self) private var live: LiveIndexing?
     @Environment(\.dismiss) private var dismiss
 
@@ -48,6 +49,11 @@ struct EntryDetailView: View {
         }
         .onChange(of: viewModel.didDelete) { _, deleted in
             if deleted { dismiss() }
+        }
+        .sheet(isPresented: $isEditingNote) {
+            NoteEditSheet(initialText: viewModel.entry?.text ?? "", allowsEmpty: viewModel.noteCanBeEmpty) { text in
+                await viewModel.saveNote(text)
+            }
         }
         .sheet(isPresented: $isRecordingVoice) {
             VoiceRecorderView(
@@ -155,6 +161,12 @@ struct EntryDetailView: View {
             if viewModel.tagEditFailed {
                 StatusLabel("Couldn't change the tags. Try again.", systemImage: "exclamationmark.triangle")
             }
+            if viewModel.canEditNote {
+                Button(entry.text.isEmpty ? "Add a note" : "Edit note", systemImage: entry.text.isEmpty ? "text.badge.plus" : "pencil") {
+                    isEditingNote = true
+                }
+                .buttonStyle(.dsTextAction)
+            }
             if viewModel.canAddVoiceNote {
                 Button("Add a voice note", systemImage: "mic.badge.plus") { isRecordingVoice = true }
                     .buttonStyle(.dsSecondary)
@@ -172,6 +184,63 @@ struct EntryDetailView: View {
                 StatusLabel("Too short to save. Speak a little longer.", systemImage: "waveform.slash")
             }
         }
+    }
+}
+
+/// Writes or rewrites a memory's words. Save waits for the store, so a failure keeps the sheet and what was typed.
+private struct NoteEditSheet: View {
+    /// False for a memory that is only words: emptying it would leave nothing to remember.
+    let allowsEmpty: Bool
+    let onSave: (String) async -> Bool
+    @State private var text: String
+    @State private var isSaving = false
+    @State private var saveFailed = false
+    @FocusState private var isFocused: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    init(initialText: String, allowsEmpty: Bool, onSave: @escaping (String) async -> Bool) {
+        _text = State(initialValue: initialText)
+        self.allowsEmpty = allowsEmpty
+        self.onSave = onSave
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: Spacing.m) {
+                NoteEditor(text: $text, placeholder: "What happened?", isFocused: $isFocused)
+                if saveFailed {
+                    StatusLabel("Couldn't save the note. Try again.", systemImage: "exclamationmark.triangle")
+                }
+            }
+            .padding(Spacing.l)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .dsScreenBackground()
+            .navigationTitle("Note")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        isFocused = false
+                        isSaving = true
+                        saveFailed = false
+                        Task {
+                            if await onSave(text) { dismiss() } else { saveFailed = true }
+                            isSaving = false
+                        }
+                    }
+                    .disabled(isSaving || !canSave)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .onAppear { isFocused = true }
+    }
+
+    private var canSave: Bool {
+        allowsEmpty || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 }
 

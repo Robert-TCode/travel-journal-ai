@@ -31,6 +31,24 @@ struct PhotoThumbnail: View {
     /// `path(percentEncoded: false)`: photos live under "Application Support", and the encoded
     /// "Application%20Support" is not a file `UIImage` can open.
     static func thumbnail(of url: URL, side: CGFloat) async -> UIImage? {
-        await UIImage(contentsOfFile: url.path(percentEncoded: false))?.byPreparingThumbnail(ofSize: CGSize(width: side, height: side))
+        await ThumbnailCache.shared.image(for: url, side: side) {
+            await UIImage(contentsOfFile: url.path(percentEncoded: false))?.byPreparingThumbnail(ofSize: CGSize(width: side, height: side))
+        }
+    }
+}
+
+/// A timeline scrolls past the same photos again and again; decoding each once keeps scrolling smooth.
+/// NSCache drops entries on its own under memory pressure.
+actor ThumbnailCache {
+    static let shared = ThumbnailCache()
+
+    private let images = NSCache<NSString, UIImage>()
+
+    func image(for url: URL, side: CGFloat, make: @Sendable () async -> UIImage?) async -> UIImage? {
+        let key = "\(url.path())#\(Int(side))" as NSString
+        if let cached = images.object(forKey: key) { return cached }
+        guard let image = await make() else { return nil }
+        images.setObject(image, forKey: key)
+        return image
     }
 }

@@ -37,4 +37,20 @@ struct TripsViewModelTests {
         #expect(sut.summaries.first?.topTags == ["ramen"])
         #expect(sut.skies[japan.id] == Sky(entry: ramen))
     }
+
+    /// One trip at a time: "Start a trip" is offered only when none is under way.
+    @Test(.timeLimit(.minutes(1)))
+    func offersStartingATripOnlyWhenNoneIsOngoing() async {
+        let trips = FakeTripRepository(trips: [Trip(name: "Norway", endedAt: .now)])
+        let lifecycle = TripLifecycle(repository: trips)
+        let sut = TripsViewModel(dependencies: .test(trips: trips))
+        let observing = Task { await sut.observeTrips() }
+        defer { observing.cancel() }
+        while !sut.hasLoaded { await Task.yield() }
+        #expect(sut.canStartTrip)
+
+        _ = try? await lifecycle.start(named: "Japan")
+        while sut.canStartTrip { await Task.yield() }
+        #expect(!sut.canStartTrip)
+    }
 }

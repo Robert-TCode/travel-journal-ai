@@ -54,7 +54,8 @@ public final class AudioFileVoiceRecorder: VoiceRecorder {
         recorder.stop()
         self.recorder = nil
         await Self.deactivateSession()
-        guard duration > 0.5 else {
+        // Under a second is a slip of the thumb on the hold-to-talk button, not a note.
+        guard duration >= 1 else {
             recorder.deleteRecording()
             return nil
         }

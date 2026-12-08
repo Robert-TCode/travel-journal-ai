@@ -4,7 +4,7 @@ import Foundation
 import SwiftUI
 
 struct SearchResultsView: View {
-    let state: TripsViewModel.SearchState
+    let state: SearchViewModel.State
     /// Says where the question went, so the copy never claims "on this iPhone" for a Claude search.
     var usedCloud = false
     let photoURL: (Entry) -> URL?

@@ -6,29 +6,38 @@ import SwiftUI
 struct TripsView: View {
     @State private var viewModel: TripsViewModel
     private let dependencies: AppDependencies
-    private let onStartTrip: () -> Void
+    private let onOpen: (Trip) -> Void
+    @State private var isStartingTrip = false
+    @State private var isSearching = false
 
-    init(dependencies: AppDependencies, onStartTrip: @escaping () -> Void) {
+    init(dependencies: AppDependencies, onOpen: @escaping (Trip) -> Void) {
         self.dependencies = dependencies
         _viewModel = State(initialValue: TripsViewModel(dependencies: dependencies))
-        self.onStartTrip = onStartTrip
+        self.onOpen = onOpen
     }
 
     var body: some View {
-        NavigationStack {
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .dsScreenBackground()
-                .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: Trip.self) { trip in
-                    TripDetailView(trip: trip, dependencies: dependencies)
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .dsScreenBackground()
+            // The back button on a trip reads "All trips".
+            .navigationTitle("All trips")
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .bottom) {
+                if viewModel.canStartTrip && !viewModel.summaries.isEmpty {
+                    startButton
+                        .padding(.horizontal, Spacing.l)
+                        .padding(.bottom, Spacing.s)
                 }
-                .navigationDestination(for: EntryRoute.self) { route in
-                    EntryDetailView(route: route, dependencies: dependencies)
-                }
-        }
-        .task { await viewModel.observeTrips() }
-        .task { await viewModel.observeEntries() }
+            }
+            .sheet(isPresented: $isStartingTrip) {
+                StartTripSheet(dependencies: dependencies, onStarted: onOpen)
+            }
+            .sheet(isPresented: $isSearching) {
+                SearchSheet(dependencies: dependencies)
+            }
+            .task { await viewModel.observeTrips() }
+            .task { await viewModel.observeEntries() }
     }
 
     @ViewBuilder
@@ -37,57 +46,61 @@ struct TripsView: View {
             ProgressView()
         } else if viewModel.summaries.isEmpty {
             EmptyStateView(
-                systemImage: "map",
+                systemImage: "suitcase.rolling",
                 title: "No trips yet",
                 message: "Start a trip, then capture notes, photos and voice notes as you go."
             ) {
-                Button("Start a trip", action: onStartTrip)
-                    .buttonStyle(.dsPrimary)
+                startButton
             }
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Spacing.m) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Trips")
-                            .font(.dsDisplay)
-                            .foregroundStyle(Palette.ink)
-                        Spacer()
-                        #if DEBUG
-                        if dependencies.cloudSwitch.isAvailable {
-                            ModelSwitchMenu(cloudSwitch: dependencies.cloudSwitch)
+                    header
+                    ForEach(viewModel.summaries) { summary in
+                        NavigationLink(value: TripRoute(trip: summary.trip)) {
+                            TripCard(summary: summary, sky: viewModel.skies[summary.id] ?? .unknown)
                         }
-                        #endif
-                    }
-                    .padding(.bottom, Spacing.xs)
-                    SearchField(
-                        text: $viewModel.query,
-                        onSubmit: { Task { await viewModel.submitSearch() } },
-                        onClear: viewModel.clearSearch
-                    )
-                    if viewModel.search == .idle {
-                        ForEach(viewModel.summaries) { summary in
-                            NavigationLink(value: summary.trip) {
-                                TripCard(summary: summary, sky: viewModel.skies[summary.id] ?? .unknown)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    } else {
-                        if viewModel.searchedWithCloud {
-                            StatusLabel("Searched with Claude", systemImage: "cloud")
-                        }
-                        SearchResultsView(state: viewModel.search, usedCloud: viewModel.searchedWithCloud, photoURL: viewModel.photoURL(for:), videoURL: viewModel.videoURL(for:))
+                        .buttonStyle(.plain)
                     }
                 }
                 .padding(Spacing.l)
             }
         }
     }
+
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
+            Text("Trips")
+                .font(.dsDisplay)
+                .foregroundStyle(Palette.ink)
+            Spacer()
+            #if DEBUG
+            if dependencies.cloudSwitch.isAvailable {
+                ModelSwitchMenu(cloudSwitch: dependencies.cloudSwitch)
+            }
+            #endif
+            Button("Search", systemImage: "magnifyingglass") { isSearching = true }
+                .buttonStyle(.dsIconAction)
+        }
+        .padding(.bottom, Spacing.xs)
+    }
+
+    private var startButton: some View {
+        Button { isStartingTrip = true } label: {
+            Text("Start a trip").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.dsPrimary)
+    }
 }
 
 #Preview("Trips") {
-    TripsView(dependencies: .preview(), onStartTrip: {})
+    NavigationStack {
+        TripsView(dependencies: .preview(), onOpen: { _ in })
+    }
 }
 
 #Preview("No trips") {
-    TripsView(dependencies: .preview(trips: []), onStartTrip: {})
+    NavigationStack {
+        TripsView(dependencies: .preview(trips: []), onOpen: { _ in })
+    }
 }

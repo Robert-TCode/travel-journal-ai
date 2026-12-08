@@ -3,14 +3,12 @@ import Foundation
 import Domain
 import DesignSystem
 
-enum AppTab: Hashable {
-    case trips
-    case capture
-}
-
+/// One stack: Trips at the root, a trip above it, a memory above that.
 public struct RootView: View {
     private let dependencies: AppDependencies
-    @State private var selectedTab = AppTab.trips
+    /// Untyped: trips and memories both go on it.
+    @State private var path = NavigationPath()
+    @State private var hasRouted = false
 
     public init(dependencies: AppDependencies) {
         self.dependencies = dependencies
@@ -21,24 +19,40 @@ public struct RootView: View {
         if ProcessInfo.processInfo.arguments.contains("-designCatalog") {
             DesignSystemCatalog()
         } else {
-            tabs
+            stack
         }
         #else
-        tabs
+        stack
         #endif
     }
 
-    private var tabs: some View {
-        TabView(selection: $selectedTab) {
-            Tab("Trips", systemImage: "map", value: .trips) {
-                TripsView(dependencies: dependencies, onStartTrip: { selectedTab = .capture })
-            }
-            Tab("Capture", systemImage: "plus.circle", value: .capture) {
-                CaptureView(dependencies: dependencies)
-            }
+    private var stack: some View {
+        NavigationStack(path: $path) {
+            TripsView(dependencies: dependencies, onOpen: { path.append(TripRoute(trip: $0)) })
+                .navigationDestination(for: TripRoute.self) { route in
+                    TripView(trip: route.trip, dependencies: dependencies)
+                }
+                .navigationDestination(for: EntryRoute.self) { route in
+                    EntryDetailView(route: route, dependencies: dependencies)
+                }
         }
         .tint(Palette.accent)
         .environment(dependencies.liveIndexing)
+        // Hidden until the first list of trips arrives, so an ongoing trip opens without Trips flashing first.
+        .opacity(hasRouted ? 1 : 0)
+        .background(Palette.background.ignoresSafeArea())
+        .task { await routeAtLaunch() }
+    }
+
+    private func routeAtLaunch() async {
+        guard !hasRouted else { return }
+        for await trips in await dependencies.trips.tripUpdates() {
+            var instantly = Transaction()
+            instantly.disablesAnimations = true
+            withTransaction(instantly) { path = NavigationPath(LaunchRoute.initialPath(for: trips)) }
+            break
+        }
+        hasRouted = true
     }
 }
 

@@ -151,6 +151,36 @@ final class EntryDetailViewModel {
         }
     }
 
+    /// Not while indexing runs, for the same reason as tags.
+    var canEditNote: Bool {
+        entry.map { $0.indexingStatus != .pending } ?? false
+    }
+
+    private(set) var noteEditFailed = false
+
+    /// Words can be cleared only when a photo, video or voice note is left to remember.
+    var noteCanBeEmpty: Bool {
+        entry.map { $0.hasVisuals || $0.audioName != nil } ?? false
+    }
+
+    /// Returns whether the editor can close.
+    func saveNote(_ text: String) async -> Bool {
+        guard canEditNote, let entry else { return false }
+        let updated = entry.replacingNote(with: text)
+        guard updated.text != entry.text else { return true }
+        guard !updated.text.isEmpty || noteCanBeEmpty else { return false }
+        noteEditFailed = false
+        do {
+            try await dependencies.entries.save(updated)
+            self.entry = updated
+            await dependencies.indexingQueue.reindex(updated)
+            return true
+        } catch {
+            noteEditFailed = true
+            return false
+        }
+    }
+
     func delete() async {
         guard let entry, !didDelete else { return }
         deleteFailed = false
