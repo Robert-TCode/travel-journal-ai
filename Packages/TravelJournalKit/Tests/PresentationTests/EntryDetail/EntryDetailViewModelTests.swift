@@ -4,7 +4,7 @@ import Testing
 @testable import Presentation
 
 @MainActor
-@Suite("EntryDetailViewModel voice notes")
+@Suite("EntryDetailViewModel voice notes and tags")
 struct EntryDetailViewModelTests {
     private let entries = MockEntryRepository()
     private let queue = MockIndexingQueue()
@@ -97,5 +97,65 @@ struct EntryDetailViewModelTests {
 
         #expect(entries.savedEntries.isEmpty)
         #expect(sut.voice.tooShort)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func anAddedTagIsSavedCleanedAndShownAtOnce() async {
+        let (sut, observing) = await makeSUT(showing: photo)
+        defer { observing.cancel() }
+
+        await sut.addTag(" Koi Pond ")
+
+        #expect(entries.savedEntries.map(\.tags) == [["garden", "koi pond"]])
+        #expect(sut.entry?.tags == ["garden", "koi pond"])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aRemovedTagKeepsTheMood() async {
+        var happyGarden = photo
+        happyGarden.tags = ["garden", "maple", "happy"]
+        let (sut, observing) = await makeSUT(showing: happyGarden)
+        defer { observing.cancel() }
+
+        await sut.removeTag("garden")
+
+        #expect(entries.savedEntries.map(\.tags) == [["maple", "happy"]])
+    }
+
+    /// An edit that changes nothing would still re-index the entry in Spotlight.
+    @Test(.timeLimit(.minutes(1)))
+    func aTagAlreadyThereSavesNothing() async {
+        let (sut, observing) = await makeSUT(showing: photo)
+        defer { observing.cancel() }
+
+        await sut.addTag("Garden")
+
+        #expect(entries.savedEntries.isEmpty)
+    }
+
+    /// Indexing would save its own copy when it finishes and undo the edit.
+    @Test(.timeLimit(.minutes(1)))
+    func tagsCantBeEditedWhileIndexingRuns() async {
+        var pending = photo
+        pending.indexingStatus = .pending
+        let (sut, observing) = await makeSUT(showing: pending)
+        defer { observing.cancel() }
+
+        await sut.addTag("koi")
+
+        #expect(!sut.canEditTags)
+        #expect(entries.savedEntries.isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aFailedTagSaveSaysSoAndKeepsTheOldTags() async {
+        let failing = MockEntryRepository(failing: true)
+        let (sut, observing) = await makeSUT(showing: photo, entries: failing)
+        defer { observing.cancel() }
+
+        await sut.removeTag("garden")
+
+        #expect(sut.tagEditFailed)
+        #expect(sut.entry?.tags == ["garden"])
     }
 }

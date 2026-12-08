@@ -21,6 +21,7 @@ final class EntryDetailViewModel {
     private(set) var answer: SavedAnswer?
     private(set) var askFailure: MemoryAnswerError?
     private(set) var saveAnswerFailed = false
+    private(set) var tagEditFailed = false
 
     init(route: EntryRoute, dependencies: AppDependencies) {
         self.route = route
@@ -116,6 +117,34 @@ final class EntryDetailViewModel {
 
     func topics(of entry: Entry) -> [String] {
         entry.tags.filter { Mood(rawValue: $0) == nil }
+    }
+
+    /// Not while indexing runs: it saves its own copy of the entry at the end, which would undo the edit.
+    var canEditTags: Bool {
+        entry.map { $0.indexingStatus != .pending } ?? false
+    }
+
+    func addTag(_ tag: String) async {
+        guard let entry else { return }
+        await saveTopics(topics(of: entry) + [tag])
+    }
+
+    func removeTag(_ tag: String) async {
+        guard let entry else { return }
+        await saveTopics(topics(of: entry).filter { $0 != tag })
+    }
+
+    private func saveTopics(_ topics: [String]) async {
+        guard canEditTags, let entry else { return }
+        let updated = entry.replacingTopics(topics)
+        guard updated.tags != entry.tags else { return }
+        tagEditFailed = false
+        do {
+            try await dependencies.entries.save(updated)
+            self.entry = updated
+        } catch {
+            tagEditFailed = true
+        }
     }
 
     /// "Owakudani · Hakone, Kanagawa".

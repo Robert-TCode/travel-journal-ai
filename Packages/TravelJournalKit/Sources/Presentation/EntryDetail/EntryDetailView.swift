@@ -70,6 +70,14 @@ struct EntryDetailView: View {
         }
     }
 
+    private func tagEditor(_ entry: Entry) -> some View {
+        TagEditor(
+            tags: viewModel.topics(of: entry),
+            onAdd: { await viewModel.addTag($0) },
+            onRemove: { await viewModel.removeTag($0) }
+        )
+    }
+
     /// A note with nothing else to show reads inside its own sky, like its tile in the mosaic, rather than under an empty card.
     private func showsTextInHeader(_ entry: Entry) -> Bool {
         entry.photoNames.isEmpty && entry.videoName == nil && entry.audioName == nil && !entry.text.isEmpty
@@ -118,11 +126,12 @@ struct EntryDetailView: View {
                 StatusLabel("Tags will follow", systemImage: "clock")
             case .failed:
                 StatusLabel(entry.indexingFailureText, systemImage: "tag.slash")
+                tagEditor(entry)
             case .done:
-                let topics = viewModel.topics(of: entry)
-                if !topics.isEmpty {
-                    FlowTags(tags: topics)
-                }
+                tagEditor(entry)
+            }
+            if viewModel.tagEditFailed {
+                StatusLabel("Couldn't change the tags. Try again.", systemImage: "exclamationmark.triangle")
             }
             if viewModel.canAddVoiceNote {
                 Button("Add a voice note", systemImage: "mic.badge.plus") { isRecordingVoice = true }
@@ -144,13 +153,66 @@ struct EntryDetailView: View {
     }
 }
 
+/// Tags stay quiet until the user asks to edit them, so a memory doesn't read like a form.
+private struct TagEditor: View {
+    let tags: [String]
+    let onAdd: (String) async -> Void
+    let onRemove: (String) async -> Void
+    @State private var isEditing = false
+    @State private var newTag = ""
+    @FocusState private var isFieldFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            if !tags.isEmpty {
+                FlowTags(tags: tags, onRemove: isEditing ? { tag in Task { await onRemove(tag) } } : nil)
+            }
+            if isEditing {
+                HStack(spacing: Spacing.m) {
+                    TextField("Add a tag", text: $newTag)
+                        .font(.dsMeta)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
+                        .focused($isFieldFocused)
+                        .onSubmit { addTypedTag(keepEditing: true) }
+                        .padding(.horizontal, Spacing.s)
+                        .padding(.vertical, Spacing.xs)
+                        .background(Palette.fill, in: RoundedRectangle(cornerRadius: Radius.chip, style: .continuous))
+                    Button("Done") { addTypedTag(keepEditing: false) }
+                        .buttonStyle(.dsTextAction)
+                }
+            } else {
+                Button(tags.isEmpty ? "Add tags" : "Edit tags", systemImage: "tag") {
+                    isEditing = true
+                    isFieldFocused = true
+                }
+                .buttonStyle(.dsTextAction)
+            }
+        }
+    }
+
+    /// "Done" also keeps a tag typed but not submitted, so nothing written is silently lost.
+    private func addTypedTag(keepEditing: Bool) {
+        let tag = newTag
+        newTag = ""
+        isEditing = keepEditing
+        isFieldFocused = keepEditing
+        guard !tag.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        Task { await onAdd(tag) }
+    }
+}
+
 /// Tags that wrap onto as many lines as they need.
 private struct FlowTags: View {
     let tags: [String]
+    var onRemove: ((String) -> Void)?
 
     var body: some View {
         WrappingLayout(spacing: Spacing.xs) {
-            ForEach(tags, id: \.self) { TagChip($0) }
+            ForEach(tags, id: \.self) { tag in
+                TagChip(tag, onRemove: onRemove.map { remove in { remove(tag) } })
+            }
         }
     }
 }
