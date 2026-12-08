@@ -113,11 +113,24 @@ struct SwiftDataEntryRepositoryTests {
     @Test func updateNeverInsertsAMissingEntry() async throws {
         let sut = try JournalStore.inMemory().entries
 
-        let updated = try await sut.update(Entry(tripID: tripID, text: "deleted meanwhile"))
+        let updated = try await sut.update(entryID: UUID()) { $0.text = "deleted meanwhile" }
 
-        #expect(!updated)
+        #expect(updated == nil)
         var updates = await sut.entryUpdates(tripID: tripID).makeAsyncIterator()
         #expect(await updates.next() == [])
+    }
+
+    /// Only what the closure changes is written: a field another writer stored meanwhile stays.
+    @Test func updateChangesTheStoredEntryInPlace() async throws {
+        let sut = try JournalStore.inMemory().entries
+        let entry = Entry(tripID: tripID, text: "", photoNames: ["onsen.jpg"])
+        try await sut.save(entry)
+        try await sut.update(entryID: entry.id) { $0.placeName = "Hakone" }
+
+        let updated = try await sut.update(entryID: entry.id) { $0.text = "So quiet up here" }
+
+        #expect(updated?.placeName == "Hakone")
+        #expect(try await sut.entry(withID: entry.id) == updated)
     }
 
     @Test(.timeLimit(.minutes(1)))

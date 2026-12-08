@@ -19,13 +19,19 @@ public actor SwiftDataEntryRepository: EntryRepository {
         notifyObservers(of: entry.tripID)
     }
 
+    public func entry(withID id: UUID) throws -> Entry? {
+        try record(withID: id)?.entry
+    }
+
     @discardableResult
-    public func update(_ entry: Entry) throws -> Bool {
-        guard let record = try record(withID: entry.id) else { return false }
+    public func update(entryID: UUID, _ change: @Sendable (inout Entry) -> Void) throws -> Entry? {
+        guard let record = try record(withID: entryID) else { return nil }
+        var entry = record.entry
+        change(&entry)
         record.update(from: entry)
         try modelContext.save()
         notifyObservers(of: entry.tripID)
-        return true
+        return entry
     }
 
     public func delete(entryID: UUID) throws {

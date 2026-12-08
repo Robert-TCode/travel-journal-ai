@@ -68,11 +68,15 @@ final class SpyEntryRepository: EntryRepository {
         return entry
     }
 
-    func update(_ entry: Entry) async throws -> Bool {
+    func entry(withID id: UUID) -> Entry? {
+        entries.first { $0.id == id }
+    }
+
+    func update(entryID: UUID, _ change: @Sendable (inout Entry) -> Void) -> Entry? {
         stored.withLock { entries in
-            guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return false }
-            entries[index] = entry
-            return true
+            guard let index = entries.firstIndex(where: { $0.id == entryID }) else { return nil }
+            change(&entries[index])
+            return entries[index]
         }
     }
 

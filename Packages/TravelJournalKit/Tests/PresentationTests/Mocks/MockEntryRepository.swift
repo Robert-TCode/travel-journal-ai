@@ -34,9 +34,16 @@ final class MockEntryRepository: EntryRepository {
     private let deleted = Mutex<[UUID]>([])
     var deletedIDs: [UUID] { deleted.withLock { $0 } }
 
-    func update(_ entry: Entry) async throws -> Bool {
+    /// The last saved version: `savedEntries` keeps every save, in order.
+    func entry(withID id: UUID) -> Entry? {
+        deletedIDs.contains(id) ? nil : savedEntries.last { $0.id == id }
+    }
+
+    func update(entryID: UUID, _ change: @Sendable (inout Entry) -> Void) async throws -> Entry? {
+        guard var entry = entry(withID: entryID) else { return nil }
+        change(&entry)
         try await save(entry)
-        return true
+        return entry
     }
 
     func delete(entryID: UUID) async throws {

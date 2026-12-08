@@ -8,7 +8,13 @@ struct PreviewEntryRepository: EntryRepository {
         try await Task.sleep(for: .milliseconds(500))
     }
 
-    func update(_ entry: Entry) async throws -> Bool { true }
+    func entry(withID id: UUID) -> Entry? {
+        sampleEntries.first { $0.id == id }
+    }
+
+    func update(entryID: UUID, _ change: @Sendable (inout Entry) -> Void) -> Entry? {
+        entry(withID: entryID)
+    }
 
     func delete(entryID: UUID) async throws {}
 

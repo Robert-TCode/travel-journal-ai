@@ -5,11 +5,14 @@ public protocol EntryRepository: Sendable {
     /// Inserts the entry, or replaces the stored one with the same `id`.
     func save(_ entry: Entry) async throws
 
-    /// Replaces the stored entry with the same `id`, and does nothing if it is gone.
-    /// For writes that follow a save, like indexing, so they can't bring back an entry the user deleted meanwhile.
-    /// Returns whether the entry was still stored.
+    /// The stored entry, or nil if it is gone.
+    func entry(withID id: UUID) async throws -> Entry?
+
+    /// Changes the stored entry in one step, so writers that overlap (indexing, a note added to a fresh photo)
+    /// never undo each other with an older copy. Does nothing if the entry is gone, so a write that follows
+    /// a save can't bring back an entry the user deleted meanwhile. Returns the stored result.
     @discardableResult
-    func update(_ entry: Entry) async throws -> Bool
+    func update(entryID: UUID, _ change: @Sendable (inout Entry) -> Void) async throws -> Entry?
 
     /// Removes the entry's record; its media files are the caller's to delete.
     func delete(entryID: UUID) async throws

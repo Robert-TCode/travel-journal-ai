@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 import Domain
 
@@ -84,12 +85,13 @@ struct IndexingCoordinatorTests {
     @Test(.timeLimit(.minutes(1)))
     func indexesOneAtATimeInSaveOrder() async {
         let indexer = MockEntryIndexer(returning: .success(EntryIndex(tags: ["t"], mood: nil)))
+        let repository = SpyEntryRepository()
         let sut = IndexingCoordinator(
             contextProvider: StubContextProvider(),
-            transcriber: StubTranscriber(), indexer: indexer, repository: SpyEntryRepository(), live: LiveIndexing())
+            transcriber: StubTranscriber(), indexer: indexer, repository: repository, live: LiveIndexing())
 
         for text in ["first", "second", "third"] {
-            await sut.enqueue(Entry(tripID: UUID(), text: text))
+            await sut.enqueue(await repository.saved(Entry(tripID: UUID(), text: text)))
         }
         await sut.waitUntilIdle()
 
@@ -346,6 +348,59 @@ struct IndexingCoordinatorTests {
         #expect(indexer.receivedEntries.isEmpty)
         #expect(repository.entries.first?.videoTranscript == nil)
         #expect(repository.entries.first?.indexingStatus == .pending)
+    }
+}
+
+/// Adds a note the first time it is asked, as the user does from the dock while the model looks at a fresh photo.
+private final class NoteAddingIndexer: EntryIndexer {
+    private let repository: SpyEntryRepository
+    private let seen = Mutex<[String]>([])
+    let coordinator = Mutex<IndexingCoordinator?>(nil)
+
+    init(repository: SpyEntryRepository) {
+        self.repository = repository
+    }
+
+    var indexedTexts: [String] { seen.withLock { $0 } }
+
+    func index(_ entry: Entry, onPartial: @Sendable (EntryIndex) async -> Void) async throws -> EntryIndex {
+        let isFirst = seen.withLock { texts in
+            texts.append(entry.text)
+            return texts.count == 1
+        }
+        if isFirst, let withNote = try await repository.update(entryID: entry.id, { $0 = $0.replacingNote(with: "So quiet up here") }) {
+            await coordinator.withLock { $0 }?.reindex(withNote)
+        }
+        return EntryIndex(tags: [entry.text.isEmpty ? "onsen" : "quiet"], mood: nil)
+    }
+}
+
+@Suite("IndexingCoordinator and notes added meanwhile")
+struct IndexingCoordinatorConcurrentNoteTests {
+    /// The first result describes the photo without the note: writing it would mark the memory done with tags that
+    /// never heard the note, or put back the older copy. The note stays and the memory is indexed again with it.
+    @Test(.timeLimit(.minutes(1)))
+    func aNoteAddedWhileTheModelWorksIsKeptAndIndexedAgain() async throws {
+        let repository = SpyEntryRepository()
+        let indexer = NoteAddingIndexer(repository: repository)
+        let sut = IndexingCoordinator(
+            contextProvider: StubContextProvider(context: EntryContext(placeName: "Hakone")),
+            transcriber: StubTranscriber(),
+            indexer: indexer,
+            repository: repository,
+            live: LiveIndexing()
+        )
+        indexer.coordinator.withLock { $0 = sut }
+
+        await sut.enqueue(await repository.saved(Entry(tripID: UUID(), text: "", photoNames: ["onsen.jpg"])))
+        await sut.waitUntilIdle()
+
+        let stored = try #require(repository.entries.first)
+        #expect(indexer.indexedTexts == ["", "So quiet up here"])
+        #expect(stored.text == "So quiet up here")
+        #expect(stored.placeName == "Hakone")
+        #expect(stored.tags == ["quiet"])
+        #expect(stored.indexingStatus == .done)
     }
 }
 

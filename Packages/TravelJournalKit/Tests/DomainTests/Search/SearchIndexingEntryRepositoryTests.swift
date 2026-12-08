@@ -67,9 +67,9 @@ struct SearchIndexingEntryRepositoryTests {
         let index = SpySearchIndex()
         let sut = SearchIndexingEntryRepository(base: store, trips: FakeTripRepository(trips: [japan]), searchIndex: index)
 
-        let updated = try await sut.update(Entry(tripID: japan.id, text: "Gone"))
+        let updated = try await sut.update(entryID: UUID()) { $0.text = "Gone" }
 
-        #expect(!updated)
+        #expect(updated == nil)
         #expect(store.entries.isEmpty)
         #expect(index.batches.isEmpty)
     }

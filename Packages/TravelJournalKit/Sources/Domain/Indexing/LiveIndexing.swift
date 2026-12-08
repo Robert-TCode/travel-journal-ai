@@ -6,15 +6,16 @@ import Observation
 /// is written once, when indexing finishes.
 @MainActor @Observable
 public final class LiveIndexing {
-    private var previews: [UUID: Entry] = [:]
+    private var partials: [UUID: EntryIndex] = [:]
     private var indexing: Set<UUID> = []
 
     nonisolated public init() {}
 
     /// The entry as it will look with the tags generated so far, while it is still pending.
     public func preview(of entry: Entry) -> Entry? {
-        guard entry.indexingStatus == .pending else { return nil }
-        return previews[entry.id]
+        guard entry.indexingStatus == .pending, let partial = partials[entry.id] else { return nil }
+        // Applied to the entry as stored now, so a note added while the model works shows at once.
+        return entry.previewing(partial)
     }
 
     /// True only while the entry is actually being transcribed or tagged. A pending entry that isn't waits for
@@ -27,12 +28,12 @@ public final class LiveIndexing {
         indexing.insert(id)
     }
 
-    func show(_ preview: Entry) {
-        previews[preview.id] = preview
+    func show(_ partial: EntryIndex, for id: UUID) {
+        partials[id] = partial
     }
 
     func clear(_ id: UUID) {
-        previews[id] = nil
+        partials[id] = nil
         indexing.remove(id)
     }
 }
