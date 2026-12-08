@@ -75,7 +75,7 @@ struct TripsView: View {
                         if viewModel.searchedWithCloud {
                             StatusLabel("Searched with Claude", systemImage: "cloud")
                         }
-                        SearchResultsView(state: viewModel.search, photoURL: viewModel.photoURL(for:), videoURL: viewModel.videoURL(for:))
+                        SearchResultsView(state: viewModel.search, usedCloud: viewModel.searchedWithCloud, photoURL: viewModel.photoURL(for:), videoURL: viewModel.videoURL(for:))
                     }
                 }
                 .padding(Spacing.l)

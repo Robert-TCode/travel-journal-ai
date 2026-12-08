@@ -5,6 +5,8 @@ import SwiftUI
 
 struct SearchResultsView: View {
     let state: TripsViewModel.SearchState
+    /// Says where the question went, so the copy never claims "on this iPhone" for a Claude search.
+    var usedCloud = false
     let photoURL: (Entry) -> URL?
     var videoURL: (Entry) -> URL? = { _ in nil }
 
@@ -15,7 +17,7 @@ struct SearchResultsView: View {
         case .searching:
             HStack(spacing: Spacing.s) {
                 ProgressView()
-                Text("Searching your memories on this iPhone…")
+                Text(usedCloud ? "Asking Claude about your memories…" : "Searching your memories on this iPhone…")
                     .font(.dsMeta)
                     .foregroundStyle(Palette.secondaryInk)
             }
@@ -40,7 +42,11 @@ struct SearchResultsView: View {
                 }
             }
         case .failed:
-            message("Search isn't available right now.", detail: "Apple Intelligence may be off or still getting ready.")
+            if usedCloud {
+                message("Claude couldn't answer right now.", detail: "Check your connection, or switch back to on device.")
+            } else {
+                message("Search isn't available right now.", detail: "Apple Intelligence may be off or still getting ready.")
+            }
         }
     }
 
