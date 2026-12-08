@@ -77,7 +77,7 @@ struct RecentEntryRow: View {
 
     private var meta: some View {
         HStack(spacing: Spacing.s) {
-            Text(entry.createdAt.formatted(date: .omitted, time: .shortened))
+            Text(EntryTimestamp.text(for: entry.createdAt))
             if let place {
                 Text(place)
                     .lineLimit(1)
