@@ -13,14 +13,14 @@ on-device model quietly tags it, so later you can find it by asking in plain wor
   <tr>
     <td width="25%"><img src="docs/screenshots/trips.png" alt="Trips: each trip a card in the colour of its sky, with its top tags"></td>
     <td width="25%"><img src="docs/screenshots/trip-ongoing.png" alt="An ongoing trip: a day-by-day timeline with tags, and the capture dock"></td>
-    <td width="25%"><img src="docs/screenshots/trip-timeline.png" alt="Memories with the tags, mood and place the on-device model added"></td>
-    <td width="25%"><img src="docs/screenshots/trip-recap.png" alt="A recap written on device: title, intro, day names and starred moments"></td>
+    <td width="25%"><img src="docs/screenshots/trip-recap.png" alt="A recap written on device: a title and a sentence, day names, named moments and a few stars over the timeline"></td>
+    <td width="25%"><img src="docs/screenshots/memory.png" alt="A stacked moment opened as a carousel: the memory's photo, voice note, place and tags"></td>
   </tr>
   <tr>
     <td align="center"><sub><b>Trips</b>, coloured by their sky</sub></td>
     <td align="center"><sub><b>Capture</b> in one or two taps</sub></td>
-    <td align="center"><sub><b>Tags, mood, place</b>, added on device</sub></td>
-    <td align="center"><sub><b>Recap</b>, written on device</sub></td>
+    <td align="center"><sub><b>Recap</b> and moments, written on device</sub></td>
+    <td align="center"><sub><b>A moment</b>, swiped through</sub></td>
   </tr>
 </table>
 
@@ -33,7 +33,7 @@ else (tags, mood, places, landmarks, recap) produced by the app on the phone.</s
 |---|---|---|---|
 | After every save | Tags, mood, landmark and search categories for the note, photos, video frames and voice | On-device `SystemLanguageModel` | No |
 | You search | The model queries Spotlight with a tool, then picks among the memories found | On device (Claude in Debug) | No |
-| You end a trip | Title, intro, day names and starred moments over your own words | On device, or Private Cloud Compute when entitled | Only for PCC, and the screen says so |
+| You end a trip | A title and a sentence, day names, short names for stacked moments and a few stars, over your own words | On device, or Private Cloud Compute when entitled | Only for PCC, and the screen says so |
 | You ask about a memory | World knowledge about a place or dish ("why is this ice cream black?") | Claude, through a key-holding relay | Yes, on request, marked as Claude's |
 
 Everything else is plain code: date, GPS, place name, weather and nearby places are looked up deterministically and
@@ -65,9 +65,9 @@ The sessions I built from, and the lesson each one turned into in code:
   generation makes structure a guarantee, and properties are generated in order, so order is part of the prompt.
   Dynamic schemas let the landmark be only one of the places MapKit found.
 - [Explore prompt design and safety](https://developer.apple.com/videos/play/wwdc2025/248/): instructions for
-  behaviour, the user's words only in the prompt; and guardrails are real. The on-device recap of the whole demo Japan trip
-  is declined as "May contain unsafe content", even after softening its notes, while its first days pass. The app
-  has to treat that like any other error.
+  behaviour, the user's words only in the prompt; and guardrails are real. In the simulator the on-device recap of the demo
+  Japan trip was declined as unsafe, while on the iPhone it passed every time: the app treats a refusal like any
+  other error, and model behaviour is checked on the device.
 - [What's new in Foundation Models](https://developer.apple.com/videos/play/wwdc2026/241/): one `LanguageModel`
   protocol for on-device, PCC and third-party models, which is what makes the model switch a one-line routing decision.
 - [Bring an LLM provider](https://developer.apple.com/videos/play/wwdc2026/339/): Claude behind the same session
@@ -140,7 +140,8 @@ from what indexing already stored, with no extra model call:
 - memories close in time and place that share a landmark or a topic.
 
 A topic is a word the model's tags have in common, singular and without the mood or the place's own name. The model
-tagged one memory "figures" and the next "figure", so comparing tags as written missed the obvious stack.
+tagged one memory "figures" and the next "figure", so comparing tags as written missed the obvious stack. A stack
+opens as a carousel of its memories, and once a trip has a recap, it carries the recap's name for the moment.
 
 ## How search works
 
@@ -162,11 +163,17 @@ type, a different `LanguageModel`, and a larger budget for what Spotlight return
 
 ## Trip recap
 
-An ended trip offers a **recap** on top of its timeline: a title, a short intro, a name for each day and a few starred
-moments. It adds around your memories and never rewrites them: your words and photos stay as they are. Day names can
-only name days that have memories, and stars only real entries, both through the schema. The recap is stored with the
-IDs of the entries it was written from, so it opens instantly and offers an update once a memory is added. It never
-writes on its own: every recap is a tap, and the screen says where the notes go before it.
+An ended trip offers a **recap**: a title and one sentence, a name for each day, a few words for each stacked moment
+("Figure shopping", "Knife workshop") and a star on about one memory in five. Your words and photos are the trip; the
+recap mostly labels them. An earlier version wrote a three-sentence intro and a sentence under each star, which mostly
+repeated the note right below it: both went, and the recap got faster. An example sentence in the schema was copied
+word for word by the on-device model, so the description names only the form.
+
+The schema keeps the model to what exists: day names can only name days that have memories, stars only real
+entries, and moments are the stacks the [grouping rules](#grouping-a-moment) already made, listed under labels the
+model can only name, never redraw. Asked to group freely, the on-device model paired unrelated memories hours and
+even days apart. The recap is stored with the IDs of the entries it was written from, so it opens instantly and offers
+an update once a memory is added. It never writes on its own: every recap is a tap.
 
 Three writers sit behind one protocol:
 
@@ -174,10 +181,10 @@ Three writers sit behind one protocol:
   signed with one: without it, `PrivateCloudComputeLanguageModel.isAvailable` still reports `true` and the first
   request stops the app inside FoundationModels instead of throwing. Asking for availability also waits on a system
   service, so it's asked once at launch, off the main thread.
-- **On device**: the 8k-context model retells only what the notes say, trimming long notes until the journal fits.
+- **On device**: the 8k-context model labels only what the notes say, trimming long notes until the journal fits.
 - **Claude Opus 5.5**, through Anthropic's [ClaudeForFoundationModels](https://github.com/anthropics/ClaudeForFoundationModels)
-  package: the same `LanguageModelSession` and schema, plus a little well-known context about the places and dishes the
-  notes name. Requests go through a small Cloudflare Worker ([`Proxy/`](Proxy/README.md)) that holds the API key, so
+  package: the same `LanguageModelSession` and schema; its names may use the well-known name of a place or dish the
+  notes describe. Requests go through a small Cloudflare Worker ([`Proxy/`](Proxy/README.md)) that holds the API key, so
   the app ships none.
 
 Claude's App Attest sign-in and the PCC entitlement both need a paid Apple Developer membership, which this project
@@ -228,8 +235,8 @@ stories: my own journal on the same iPhone. Details, raw tables and what each ru
 | What fixed search? | Meaning in the index, not the query: categories and weather words took it from 4/9 to 8/9 questions found |
 | Does search ever show a wrong memory? | Not in any run: grounding the answer in the found IDs held, and "nothing found" was always right |
 | How long does a search take? | ~1.3 s: retrieval ~1 s, selection ~0.35 s |
-| How long does an on-device trip story take? | ~3.6 s for a short trip, with highlights only from real entries |
-| And with Claude? | ~7 s and about a cent for a short trip; it adds place context (what shoyu ramen is, why Gion is famous) without inventing what you did |
+| How long does an on-device recap take? | ~2–3 s for a 6-memory trip, ~7.6 s for 23 memories over 9 days |
+| And with Claude? | ~7 s and about a cent for a short trip (measured with the earlier, longer recap) |
 
 ## Status
 
@@ -244,7 +251,7 @@ stories: my own journal on the same iPhone. Details, raw tables and what each ru
 - [x] Editable tags
 - [x] "Ask about this memory" with Claude, and a switch between on-device and Claude
 - [x] Redesign: one timeline per trip with a capture dock, search as a sheet, editable notes
-- [x] Recap with day names, on Private Cloud Compute when entitled and available
+- [x] Short recap (title and sentence, day names, moment names, stars), on Private Cloud Compute when entitled and available
 - [ ] Evaluation across models
 
 ## Architecture
@@ -271,7 +278,8 @@ the indexing and retry logic is tested without a model.
 ## Running it
 
 Requirements: Xcode 27 with the iOS 27 SDK, and an iPhone with Apple Intelligence turned on. The simulator runs the
-app and text indexing, but has no image model, and search and recaps failed there: the evals run on the iPhone.
+app and text indexing, but has no image model and no search, and its recaps differed from the iPhone's: the evals run
+on the iPhone.
 
 1. Copy `Config/Signing.local.example.xcconfig` to `Config/Signing.local.xcconfig` and set your team ID and bundle ID.
 2. Open `TravelJournal.xcodeproj` and run the `TravelJournal` scheme.
