@@ -2,18 +2,32 @@ import Domain
 import Foundation
 import FoundationModels
 import os
+import Synchronization
 
 /// Writes the recap with Apple's Private Cloud Compute model, retell-only like on device until the eval says otherwise.
 /// Needs the PCC entitlement; without it `isAvailable` is false.
 public final class PrivateCloudComputeTripStoryWriter: TripStoryWriter {
     private let model: PrivateCloudComputeLanguageModel
     private let logger = Logger(subsystem: "TravelJournal", category: "story")
+    private let availability = Mutex(false)
 
     public init() {
         model = PrivateCloudComputeLanguageModel()
     }
 
-    public var isAvailable: Bool { model.isAvailable }
+    /// False until `refreshAvailability()` has asked.
+    public var isAvailable: Bool { availability.withLock { $0 } }
+
+    /// Asking PCC may wait on a system service, and the recap's label reads which model will write it on every render.
+    /// So it is asked once, off the main thread.
+    @concurrent
+    public func refreshAvailability() async {
+        let clock = ContinuousClock()
+        let start = clock.now
+        let available = model.isAvailable
+        availability.withLock { $0 = available }
+        logger.info("pcc available: \(available, privacy: .public), asked in \(Int(start.duration(to: clock.now) / .milliseconds(1))) ms")
+    }
 
     public var writer: TripStory.Writer { .privateCloudCompute }
 

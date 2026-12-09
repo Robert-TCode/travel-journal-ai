@@ -91,8 +91,10 @@ writes on its own: every recap is a tap, and the screen says where the notes go 
 
 Three writers sit behind one protocol:
 
-- **Private Cloud Compute**, Apple's larger server model, when the app and device can use it. It needs an entitlement;
-  without one, the app falls back on its own, checked on every recap.
+- **Private Cloud Compute**, Apple's larger server model. It needs an entitlement, and the app turns it on only when
+  signed with one: without it, `PrivateCloudComputeLanguageModel.isAvailable` still reports `true` and the first
+  request stops the app inside FoundationModels instead of throwing. Asking for availability also waits on a system
+  service, so it's asked once at launch, off the main thread.
 - **On device**: the 8k-context model retells only what the notes say, trimming long notes until the journal fits.
 - **Claude Opus 5.5**, through Anthropic's [ClaudeForFoundationModels](https://github.com/anthropics/ClaudeForFoundationModels)
   package: the same `LanguageModelSession` and schema, plus a little well-known context about the places and dishes the
@@ -118,7 +120,7 @@ configured show a switch on the Trips screen ("On device" / "Claude"), read on e
 | Feature | Switch off | Switch on |
 |---|---|---|
 | Search | On device | Claude, and the results say so |
-| Trip recap | Private Cloud Compute when available, else on device | Claude, and the button's note says so before the tap |
+| Trip recap | Private Cloud Compute when entitled and available, else on device | Claude, and the button's note says so before the tap |
 | Ask about this memory | Hidden | Claude |
 
 Routing is a small Domain type per feature (`RoutedMemorySearcher`, `RoutedTripStoryWriter`, and
@@ -163,7 +165,7 @@ stories: my own journal on the same iPhone. Details, raw tables and what each ru
 - [x] Editable tags
 - [x] "Ask about this memory" with Claude, and a switch between on-device and Claude
 - [x] Redesign: one timeline per trip with a capture dock, search as a sheet, editable notes
-- [x] Recap with day names, on Private Cloud Compute when available
+- [x] Recap with day names, on Private Cloud Compute when entitled and available
 - [ ] Evaluation across models
 
 ## Architecture
@@ -217,7 +219,7 @@ Only for the request you make, and the screen says where it goes before it does:
 
 | You | Data | Sent to | Why |
 |---|---|---|---|
-| Tap **Make a recap** (PCC available, switch off) | The trip's notes, transcripts, tags, places and dates (no photos) | Apple's Private Cloud Compute | Apple's server model writes the recap |
+| Tap **Make a recap** (PCC entitled and available, switch off) | The trip's notes, transcripts, tags, places and dates (no photos) | Apple's Private Cloud Compute | Apple's server model writes the recap |
 | Tap **Make a recap** (switch on Claude) | Same | The app's relay on Cloudflare, then Anthropic's API | Claude writes the recap |
 | Search (switch on Claude) | Your question, and the notes, tags, places and dates of the memories Spotlight finds for it | The relay, then Anthropic's API | Claude picks the matching memories |
 | Ask about a memory (switch on Claude) | Your question, and that memory's note, transcript, tags, place and date (no photo) | The relay, then Anthropic's API | Claude answers |

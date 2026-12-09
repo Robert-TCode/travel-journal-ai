@@ -58,9 +58,16 @@ struct TravelJournalApp: App {
         )
     }
 
+    /// Flip once the app is signed with `com.apple.developer.private-cloud-compute`. Without it PCC still reports itself
+    /// available, and the first request stops the app inside FoundationModels instead of throwing.
+    static let hasPrivateCloudComputeEntitlement = false
+
     private static func recapWriter() -> any TripStoryWriter {
+        let onDevice = FoundationModelsTripStoryWriter()
+        guard hasPrivateCloudComputeEntitlement else { return onDevice }
         let pcc = PrivateCloudComputeTripStoryWriter()
-        return FallbackTripStoryWriter(preferred: pcc, fallback: FoundationModelsTripStoryWriter(), isPreferredAvailable: { pcc.isAvailable })
+        Task { await pcc.refreshAvailability() }
+        return FallbackTripStoryWriter(preferred: pcc, fallback: onDevice, isPreferredAvailable: { pcc.isAvailable })
     }
 
     var body: some Scene {

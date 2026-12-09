@@ -28,9 +28,12 @@ final class StoryEvalRunner: EvalRunner {
         let allTrips = await first(of: trips.tripUpdates())
         let allEntries = await first(of: entries.allEntryUpdates())
         var writers: [(name: String, writer: any TripStoryWriter)] = [("On device", FoundationModelsTripStoryWriter())]
-        let pcc = PrivateCloudComputeTripStoryWriter()
-        if pcc.isAvailable {
-            writers.append(("Private Cloud Compute", pcc))
+        if TravelJournalApp.hasPrivateCloudComputeEntitlement {
+            let pcc = PrivateCloudComputeTripStoryWriter()
+            await pcc.refreshAvailability()
+            if pcc.isAvailable {
+                writers.append(("Private Cloud Compute", pcc))
+            }
         }
         // Claude calls cost real tokens, so they only run when asked for explicitly.
         if ProcessInfo.processInfo.arguments.contains("-withClaude"), let claude = ClaudeConfiguration.services()?.storyWriter {
