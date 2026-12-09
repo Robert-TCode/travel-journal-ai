@@ -69,6 +69,12 @@ public actor SwiftDataTripStoryRepository: TripStoryRepository {
         try modelContext.save()
     }
 
+    public func delete(forTrip tripID: UUID) throws {
+        guard let record = try record(forTrip: tripID) else { return }
+        modelContext.delete(record)
+        try modelContext.save()
+    }
+
     private func record(forTrip tripID: UUID) throws -> TripStoryRecord? {
         var descriptor = FetchDescriptor<TripStoryRecord>(predicate: #Predicate { $0.tripID == tripID })
         descriptor.fetchLimit = 1

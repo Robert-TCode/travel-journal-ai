@@ -49,8 +49,13 @@ final class SpyEntryRepository: EntryRepository {
         }
     }
 
+    /// The trip's stored entries once, like a store's first delivery.
     func entryUpdates(tripID: UUID) -> AsyncStream<[Entry]> {
-        AsyncStream { $0.finish() }
+        let snapshot = entries.filter { $0.tripID == tripID }
+        return AsyncStream {
+            $0.yield(snapshot)
+            $0.finish()
+        }
     }
 
     /// The stored entries once, newest first, like a store's first delivery.

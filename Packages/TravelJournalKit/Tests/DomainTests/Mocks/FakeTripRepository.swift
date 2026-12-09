@@ -41,4 +41,11 @@ final class FakeTripRepository: TripRepository {
     func trip(withID id: UUID) -> Trip? {
         trips.first { $0.id == id }
     }
+
+    func delete(tripID: UUID) async throws {
+        state.withLock { state in
+            state.trips.removeAll { $0.id == tripID }
+            for observer in state.observers { observer.yield(state.trips) }
+        }
+    }
 }

@@ -26,4 +26,6 @@ struct PreviewTripRepository: TripRepository {
     func trip(withID id: UUID) -> Trip? {
         trips.first { $0.id == id }
     }
+
+    func delete(tripID: UUID) async throws {}
 }

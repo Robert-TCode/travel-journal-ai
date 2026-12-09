@@ -13,6 +13,7 @@ public protocol TripStoryRepository: Sendable {
     func story(forTrip tripID: UUID) async throws -> TripStory?
     /// Replaces the trip's previous story.
     func save(_ story: TripStory) async throws
+    func delete(forTrip tripID: UUID) async throws
 }
 
 /// Why a story wasn't written, in terms the screen can explain. Separate from `IndexingError`:

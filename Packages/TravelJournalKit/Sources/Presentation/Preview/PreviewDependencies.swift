@@ -84,4 +84,5 @@ actor PreviewStoryRepository: TripStoryRepository {
 
     func story(forTrip tripID: UUID) -> TripStory? { stories[tripID] }
     func save(_ story: TripStory) { stories[story.tripID] = story }
+    func delete(forTrip tripID: UUID) { stories[tripID] = nil }
 }

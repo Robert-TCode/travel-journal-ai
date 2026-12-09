@@ -10,4 +10,6 @@ public protocol TripRepository: Sendable {
     func ongoingTrip() async throws -> Trip?
 
     func trip(withID id: UUID) async throws -> Trip?
+
+    func delete(tripID: UUID) async throws
 }

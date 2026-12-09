@@ -37,6 +37,17 @@ final class TripsViewModel {
         }
     }
 
+    /// The list updates from the store, so a failed deletion simply leaves the trip where it was.
+    func delete(_ trip: Trip) async {
+        let deletion = TripDeletion(
+            trips: dependencies.trips,
+            entries: dependencies.entries,
+            media: dependencies.media,
+            stories: dependencies.stories
+        )
+        try? await deletion.delete(trip)
+    }
+
     private func refresh() {
         summaries = TripSummary.summaries(of: trips, entries: entries)
         skies = Dictionary(grouping: entries, by: \.tripID).mapValues { Sky.dominant(in: $0) }

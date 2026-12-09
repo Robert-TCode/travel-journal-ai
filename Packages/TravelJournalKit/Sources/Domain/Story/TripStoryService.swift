@@ -16,6 +16,10 @@ public struct TripStoryService: Sendable {
 
     public var writerKind: TripStory.Writer { writer.writer }
 
+    public func deleteStory(forTrip tripID: UUID) async throws {
+        try await repository.delete(forTrip: tripID)
+    }
+
     /// The stored story, and whether it still covers every entry. An outdated story is still shown, marked as such.
     public func storedStory(for trip: Trip, entries: [Entry]) async -> (story: TripStory, isCurrent: Bool)? {
         guard let story = try? await repository.story(forTrip: trip.id) else { return nil }

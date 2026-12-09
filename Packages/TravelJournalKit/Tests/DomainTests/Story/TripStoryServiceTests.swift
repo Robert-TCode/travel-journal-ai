@@ -26,6 +26,7 @@ private actor StoryStore: TripStoryRepository {
 
     func story(forTrip tripID: UUID) -> TripStory? { saved.last { $0.tripID == tripID } }
     func save(_ story: TripStory) { saved.append(story) }
+    func delete(forTrip tripID: UUID) { saved.removeAll { $0.tripID == tripID } }
 }
 
 @Suite("Trip story")

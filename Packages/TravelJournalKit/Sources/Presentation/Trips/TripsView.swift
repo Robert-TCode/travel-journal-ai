@@ -9,6 +9,7 @@ struct TripsView: View {
     private let onOpen: (Trip) -> Void
     @State private var isStartingTrip = false
     @State private var isSearching = false
+    @State private var tripToDelete: Trip?
 
     init(dependencies: AppDependencies, onOpen: @escaping (Trip) -> Void) {
         self.dependencies = dependencies
@@ -35,6 +36,18 @@ struct TripsView: View {
             }
             .sheet(isPresented: $isStartingTrip) {
                 StartTripSheet(dependencies: dependencies, onStarted: onOpen)
+            }
+            .confirmationDialog(
+                tripToDelete.map { "Delete \($0.name)?" } ?? "",
+                isPresented: Binding(get: { tripToDelete != nil }, set: { if !$0 { tripToDelete = nil } }),
+                titleVisibility: .visible,
+                presenting: tripToDelete
+            ) { trip in
+                Button("Delete trip", role: .destructive) {
+                    Task { await viewModel.delete(trip) }
+                }
+            } message: { _ in
+                Text("Its memories, photos, videos and voice notes are deleted too. Copies in your photo library stay.")
             }
             .sheet(isPresented: $isSearching) {
                 SearchSheet(dependencies: dependencies)
@@ -64,6 +77,11 @@ struct TripsView: View {
                             TripCard(summary: summary, sky: viewModel.skies[summary.id] ?? .unknown)
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("Delete trip", systemImage: "trash", role: .destructive) {
+                                tripToDelete = summary.trip
+                            }
+                        }
                     }
                 }
                 .padding(Spacing.l)

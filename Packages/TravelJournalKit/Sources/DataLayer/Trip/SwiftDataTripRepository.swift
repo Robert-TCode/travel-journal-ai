@@ -46,6 +46,19 @@ public actor SwiftDataTripRepository: TripRepository {
         return try modelContext.fetch(descriptor).first?.trip
     }
 
+    public func delete(tripID: UUID) throws {
+        var descriptor = FetchDescriptor<TripRecord>(predicate: #Predicate { $0.id == tripID })
+        descriptor.fetchLimit = 1
+        guard let record = try modelContext.fetch(descriptor).first else { return }
+        modelContext.delete(record)
+        try modelContext.save()
+
+        let snapshot = (try? allTrips()) ?? []
+        for continuation in observers.values {
+            continuation.yield(snapshot)
+        }
+    }
+
     private func allTrips() throws -> [Trip] {
         try modelContext.fetch(FetchDescriptor<TripRecord>(sortBy: [SortDescriptor(\.startedAt, order: .reverse)])).map(\.trip)
     }
