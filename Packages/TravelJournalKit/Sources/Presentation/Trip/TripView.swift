@@ -52,9 +52,8 @@ struct TripView: View {
         .confirmationDialog("End \(trip.name)?", isPresented: $isConfirmingEnd, titleVisibility: .visible) {
             Button("End trip", role: .destructive) {
                 Task {
-                    guard await capture.saveDraftBeforeEnding(), await viewModel.endTrip() else { return }
-                    // The recap is offered on top of an ended trip.
-                    withAnimation { scrollPosition.scrollTo(edge: .top) }
+                    guard await capture.saveDraftBeforeEnding() else { return }
+                    _ = await viewModel.endTrip()
                 }
             }
         } message: {
@@ -71,6 +70,11 @@ struct TripView: View {
         }
         .alert("Couldn't end the trip.", isPresented: $viewModel.endFailed) {
             Button("OK", role: .cancel) {}
+        }
+        .onChange(of: trip.isOngoing) { wasOngoing, isOngoing in
+            // The recap is offered on top of an ended trip. Scrolling from the End trip action instead, animated while
+            // the dialog was dismissing, kept the ended trip off screen until the next touch.
+            if wasOngoing && !isOngoing { scrollPosition.scrollTo(edge: .top) }
         }
         .onChange(of: viewModel.entries.count) { old, new in
             // A new memory lands at the bottom; follow it there.
