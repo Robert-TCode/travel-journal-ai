@@ -25,9 +25,12 @@ struct TripsView: View {
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom) {
                 if viewModel.canStartTrip && !viewModel.summaries.isEmpty {
+                    // A band in the page's color, like the capture dock's, so cards scrolling past never show
+                    // around the button.
                     startButton
                         .padding(.horizontal, Spacing.l)
-                        .padding(.bottom, Spacing.s)
+                        .padding(.vertical, Spacing.s)
+                        .background(Palette.background.ignoresSafeArea(edges: .bottom))
                 }
             }
             .sheet(isPresented: $isStartingTrip) {
