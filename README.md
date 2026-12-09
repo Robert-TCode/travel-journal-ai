@@ -9,6 +9,72 @@ on-device model quietly tags it, so later you can find it by asking in plain wor
 > A learning project about AI inside iOS apps: on-device, cloud and the line between them.
 > Work in progress. The numbers below are real measurements, not claims.
 
+<table>
+  <tr>
+    <td width="25%"><img src="docs/screenshots/trips.png" alt="Trips: each trip a card in the colour of its sky, with its top tags"></td>
+    <td width="25%"><img src="docs/screenshots/trip-ongoing.png" alt="An ongoing trip: a day-by-day timeline with tags, and the capture dock"></td>
+    <td width="25%"><img src="docs/screenshots/trip-timeline.png" alt="Memories with the tags, mood and place the on-device model added"></td>
+    <td width="25%"><img src="docs/screenshots/trip-recap.png" alt="A recap written on device: title, intro, day names and starred moments"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Trips</b>, coloured by their sky</sub></td>
+    <td align="center"><sub><b>Capture</b> in one or two taps</sub></td>
+    <td align="center"><sub><b>Tags, mood, place</b>, added on device</sub></td>
+    <td align="center"><sub><b>Recap</b>, written on device</sub></td>
+  </tr>
+</table>
+
+<sub>Screenshots use a demo journal: my own photos and videos from Japan, notes written for the demo, and everything
+else (tags, mood, places, landmarks, recap) produced by the app on the phone.</sub>
+
+## How it uses AI
+
+| When | What happens | Model | Leaves the phone? |
+|---|---|---|---|
+| After every save | Tags, mood, landmark and search categories for the note, photos, video frames and voice | On-device `SystemLanguageModel` | No |
+| You search | The model queries Spotlight with a tool, then picks among the memories found | On device (Claude in Debug) | No |
+| You end a trip | Title, intro, day names and starred moments over your own words | On device, or Private Cloud Compute when entitled | Only for PCC, and the screen says so |
+| You ask about a memory | World knowledge about a place or dish ("why is this ice cream black?") | Claude, through a key-holding relay | Yes, on request, marked as Claude's |
+
+Everything else is plain code: date, GPS, place name, weather and nearby places are looked up deterministically and
+handed to the model as facts.
+
+## Apple technologies
+
+| | Used for |
+|---|---|
+| **Foundation Models** | `@Generable` guided generation, dynamic schemas, image attachments, tool calling, streaming, token usage |
+| **Private Cloud Compute** | The larger server model for recaps, behind the same `LanguageModelSession` |
+| **Core Spotlight** + `SpotlightSearchTool` | Local RAG: the model searches the app's own index |
+| **Speech** | On-device transcription of voice notes and of what is said in videos |
+| **AVFoundation** | Recording, playback, video keyframes |
+| **MapKit** | Reverse geocoding and nearby points of interest, the candidates the model may pick a landmark from |
+| **Core Location** | Where each memory was captured |
+| **SwiftData** | The journal, with an indexing status so unfinished work survives a kill |
+| **PhotoKit** | Add-only copies of what's captured to the photo library |
+| **SwiftUI** + Swift 6 | The whole UI, strict concurrency throughout |
+| **Swift Testing** | ~290 tests across Domain, DataLayer and Presentation |
+
+## What I learned from Apple's material
+
+The sessions I built from, and the lesson each one turned into in code:
+
+- [Meet the Foundation Models framework](https://developer.apple.com/videos/play/wwdc2025/286/): the on-device model
+  is for extraction and tagging, not for facts. Facts come from code and are given to it.
+- [Deep dive into the Foundation Models framework](https://developer.apple.com/videos/play/wwdc2025/301/): guided
+  generation makes structure a guarantee, and properties are generated in order, so order is part of the prompt.
+  Dynamic schemas let the landmark be only one of the places MapKit found.
+- [Explore prompt design and safety](https://developer.apple.com/videos/play/wwdc2025/248/): instructions for
+  behaviour, the user's words only in the prompt; and guardrails are real. The on-device recap of the whole demo Japan trip
+  is declined as "May contain unsafe content", even after softening its notes, while its first days pass. The app
+  has to treat that like any other error.
+- [What's new in Foundation Models](https://developer.apple.com/videos/play/wwdc2026/241/): one `LanguageModel`
+  protocol for on-device, PCC and third-party models, which is what makes the model switch a one-line routing decision.
+- [Bring an LLM provider](https://developer.apple.com/videos/play/wwdc2026/339/): Claude behind the same session
+  type, with the API key kept server-side.
+- [Human Interface Guidelines: Generative AI](https://developer.apple.com/design/human-interface-guidelines/generative-ai):
+  the AI speaks only when asked, says where your words go before they go, and marks what it wrote.
+
 ## Principles
 
 - **Save first, enrich after.** Saving never waits for a model. Tags arrive afterwards. If the model fails, the
