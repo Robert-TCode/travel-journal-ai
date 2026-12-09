@@ -44,7 +44,7 @@ struct TripStoryServiceTests {
     }
 
     private static func anyDraft(_ entries: [Entry]) -> TripStory.Draft {
-        TripStory.Draft(title: "T", text: "S", highlights: [])
+        TripStory.Draft(title: "T", summary: "S", highlights: [])
     }
 
     @Test func writesOldestFirstAndKeepsOnlyHighlightsOfRealEntries() async throws {
@@ -52,16 +52,12 @@ struct TripStoryServiceTests {
         let temple = Entry(tripID: trip.id, text: "Temple", createdAt: Date(timeIntervalSince1970: 100))
         let sut = makeSUT { entries in
             #expect(entries.map(\.text) == ["Temple", "Ramen"])
-            return TripStory.Draft(title: "Japan", text: "Story", highlights: [
-                .init(entryID: ramen.id, caption: "Dinner"),
-                .init(entryID: UUID(), caption: "Invented"),
-                .init(entryID: ramen.id, caption: "Again"),
-            ])
+            return TripStory.Draft(title: "Japan", summary: "S", highlights: [ramen.id, UUID(), ramen.id])
         }
 
         let story = try await sut.writeStory(for: trip, entries: [ramen, temple])
 
-        #expect(story.highlights == [.init(entryID: ramen.id, caption: "Dinner")])
+        #expect(story.highlights == [ramen.id])
         #expect(story.writer == .claude)
         #expect(story.createdAt == date)
         #expect(story.entryIDs == [ramen.id, temple.id])
@@ -117,13 +113,13 @@ struct TripStoryServiceTests {
     }
 
     @Test func aTripWithoutStoryHasNothingStored() async {
-        let sut = makeSUT { _ in TripStory.Draft(title: "", text: "", highlights: []) }
+        let sut = makeSUT { _ in TripStory.Draft(title: "", summary: "S", highlights: []) }
 
         #expect(await sut.storedStory(for: trip, entries: []) == nil)
     }
 
     @Test func aTripWithoutEntriesHasNoStoryToTell() async {
-        let sut = makeSUT { _ in TripStory.Draft(title: "", text: "", highlights: []) }
+        let sut = makeSUT { _ in TripStory.Draft(title: "", summary: "S", highlights: []) }
 
         await #expect(throws: TripStoryError.noEntries) {
             try await sut.writeStory(for: trip, entries: [])
@@ -138,7 +134,7 @@ struct TripStoryServiceTests {
             Entry(tripID: trip.id, text: "Temple", createdAt: Date(timeIntervalSince1970: 3 * 86_400 + 60)),
         ]
         let sut = makeSUT { _ in
-            TripStory.Draft(title: "T", text: "S", dayNames: [
+            TripStory.Draft(title: "T", summary: "S", dayNames: [
                 .init(day: 1, name: "Landing"), .init(day: 2, name: "No memories"),
                 .init(day: 4, name: "Temples"), .init(day: 4, name: "Again"),
             ], highlights: [])
@@ -148,5 +144,35 @@ struct TripStoryServiceTests {
 
         #expect(story.dayNames == [.init(day: 1, name: "Landing"), .init(day: 4, name: "Temples")])
         #expect(story.name(ofDay: 4) == "Temples")
+    }
+
+    /// A moment must be what the timeline can stack: entries in a row on one day, each in one moment only.
+    @Test func keepsOnlyMomentsTheTimelineCanStack() async throws {
+        let trip = Trip(name: "Japan", startedAt: Date(timeIntervalSince1970: 1_795_000_000))
+        let day1 = (0..<3).map { Entry(tripID: trip.id, text: "a\($0)", createdAt: trip.startedAt.addingTimeInterval(Double($0) * 60)) }
+        let day2 = Entry(tripID: trip.id, text: "b", createdAt: trip.startedAt.addingTimeInterval(86_400))
+        let sut = makeSUT { _ in
+            TripStory.Draft(title: "T", summary: "S", moments: [
+                .init(entryIDs: [day1[0].id, day1[2].id], name: "Gap"),
+                .init(entryIDs: [day1[2].id, day2.id], name: "Two days"),
+                .init(entryIDs: [day1[1].id], name: "Alone"),
+                .init(entryIDs: [day1[1].id, day1[0].id], name: " Figure shopping "),
+                .init(entryIDs: [day1[1].id, day1[2].id], name: "Overlaps"),
+            ], highlights: [])
+        }
+
+        let story = try await sut.writeStory(for: trip, entries: day1 + [day2])
+
+        #expect(story.moments == [.init(entryIDs: [day1[0].id, day1[1].id], name: "Figure shopping")])
+    }
+
+    /// A recap stored before it had a sentence is offered for an update, and the update calls the model.
+    @Test func aRecapInTheEarlierFormatIsRewritten() async throws {
+        let ramen = Entry(tripID: trip.id, text: "Ramen", createdAt: Date(timeIntervalSince1970: 100))
+        try await store.save(TripStory(tripID: trip.id, title: "Old", highlights: [], writer: .onDevice, entryIDs: [ramen.id], createdAt: .now))
+        let sut = makeSUT { _ in TripStory.Draft(title: "New", summary: "You ate ramen.", highlights: []) }
+
+        #expect(await sut.storedStory(for: trip, entries: [ramen])?.isCurrent == false)
+        #expect(try await sut.writeStory(for: trip, entries: [ramen]).title == "New")
     }
 }

@@ -6,16 +6,13 @@ import SwiftUI
 /// and the button says where the notes go before they go anywhere.
 struct RecapSection: View {
     let viewModel: TripViewModel
-    /// A long intro starts folded, so the timeline stays near the top.
-    @State private var isExpanded = false
-    private static let foldedLines = 4
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             if let story = viewModel.story {
                 recap(story)
             } else {
-                offer(title: "Make a recap", detail: "A title, a short intro, a name for each day and the moments that stand out. Your own words and photos stay as they are.")
+                offer(title: "Make a recap", detail: "A title and a sentence, short names for each day and for memories that go together, and a star on the best ones. Your words and photos stay as they are.")
             }
             if let failure = viewModel.storyFailure {
                 StatusLabel(message(for: failure), systemImage: "exclamationmark.triangle")
@@ -26,39 +23,52 @@ struct RecapSection: View {
         .dsSurface()
     }
 
+    /// The title, one sentence and a quiet status line: the rest of the recap is its labels on the timeline.
     private func recap(_ story: TripStory) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s) {
             Text(story.title)
                 .font(.dsTitle)
                 .foregroundStyle(Palette.ink)
-            Text(story.text)
-                .font(.dsBody)
-                .foregroundStyle(Palette.ink)
-                .lineLimit(isExpanded ? nil : Self.foldedLines)
-            if story.text.count > 220 || story.text.contains("\n") {
-                Button(isExpanded ? "Show less" : "Read more") {
-                    withAnimation { isExpanded.toggle() }
+            if !story.summary.isEmpty {
+                Text(story.summary)
+                    .font(.dsBody)
+                    .foregroundStyle(Palette.ink)
+            }
+            HStack(spacing: Spacing.s) {
+                StatusLabel("Recap \(location(of: story.writer))", systemImage: story.writer == .onDevice ? "iphone" : "cloud")
+                if !viewModel.storyIsCurrent && !viewModel.isWritingStory {
+                    Spacer(minLength: 0)
+                    Button("Update") { Task { await viewModel.makeRecap() } }
+                        .font(.dsMeta.weight(.semibold))
+                        .foregroundStyle(Palette.accent)
                 }
-                .font(.dsMeta)
-                .foregroundStyle(Palette.accent)
             }
-            StatusLabel("Recap written \(location(of: story.writer)) · starred below", systemImage: story.writer == .onDevice ? "iphone" : "cloud")
             if !viewModel.storyIsCurrent {
-                StatusLabel("New memories since this recap.", systemImage: "sparkles")
-                offer(title: "Update recap", detail: nil)
+                if viewModel.isWritingStory {
+                    writing
+                } else if viewModel.writer != .onDevice {
+                    // Only a cloud update needs saying: on device, nothing leaves the phone.
+                    Text(disclosure(viewModel.writer, updating: true))
+                        .font(.dsMeta)
+                        .foregroundStyle(Palette.secondaryInk)
+                }
             }
+        }
+    }
+
+    private var writing: some View {
+        HStack(spacing: Spacing.s) {
+            ProgressView()
+            Text("Writing your recap \(location(of: viewModel.writer))…")
+                .font(.dsMeta)
+                .foregroundStyle(Palette.secondaryInk)
         }
     }
 
     @ViewBuilder
     private func offer(title: String, detail: String?) -> some View {
         if viewModel.isWritingStory {
-            HStack(spacing: Spacing.s) {
-                ProgressView()
-                Text("Writing your recap \(location(of: viewModel.writer))…")
-                    .font(.dsMeta)
-                    .foregroundStyle(Palette.secondaryInk)
-            }
+            writing
         } else {
             VStack(alignment: .leading, spacing: Spacing.s) {
                 if let detail {

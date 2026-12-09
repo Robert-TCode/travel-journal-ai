@@ -1,13 +1,17 @@
 import Foundation
 
-/// A trip's recap, laid over the user's own timeline: the model adds around their words and photos, never rewrites them.
+/// A trip's recap, laid over the user's own timeline: a title and one sentence, a name for each day, short names for
+/// memories that belong together, and a few starred memories. It adds structure around the user's words and never retells them.
 /// Stored with the IDs of the entries it was written from: it opens instantly, and only a new entry makes it outdated.
 public struct TripStory: Sendable, Equatable {
     public let tripID: UUID
     public let title: String
-    public let text: String
+    /// One sentence about the trip as a whole.
+    public let summary: String
     public let dayNames: [DayName]
-    public let highlights: [Highlight]
+    public let moments: [Moment]
+    /// Starred entries, in trip order.
+    public let highlights: [UUID]
     public let writer: Writer
     /// The entries the story was written from.
     public let entryIDs: Set<UUID>
@@ -16,17 +20,19 @@ public struct TripStory: Sendable, Equatable {
     public init(
         tripID: UUID,
         title: String,
-        text: String,
+        summary: String = "",
         dayNames: [DayName] = [],
-        highlights: [Highlight],
+        moments: [Moment] = [],
+        highlights: [UUID],
         writer: Writer,
         entryIDs: Set<UUID>,
         createdAt: Date
     ) {
         self.tripID = tripID
         self.title = title
-        self.text = text
+        self.summary = summary
         self.dayNames = dayNames
+        self.moments = moments
         self.highlights = highlights
         self.writer = writer
         self.entryIDs = entryIDs
@@ -44,14 +50,14 @@ public struct TripStory: Sendable, Equatable {
         }
     }
 
-    /// An entry worth showing, in the model's words. The card itself shows the entry as stored.
-    public struct Highlight: Sendable, Equatable {
-        public let entryID: UUID
-        public let caption: String
+    /// Consecutive memories of one day that belong together, named in a few words, e.g. "Figure shopping".
+    public struct Moment: Sendable, Equatable {
+        public let entryIDs: [UUID]
+        public let name: String
 
-        public init(entryID: UUID, caption: String) {
-            self.entryID = entryID
-            self.caption = caption
+        public init(entryIDs: [UUID], name: String) {
+            self.entryIDs = entryIDs
+            self.name = name
         }
     }
 
@@ -63,19 +69,26 @@ public struct TripStory: Sendable, Equatable {
         case claude
     }
 
-    /// What a writer returns; the service adds what only it knows.
+    /// What a writer returns; the service checks it against the entries and adds what only it knows.
     public struct Draft: Sendable, Equatable {
         public let title: String
-        public let text: String
+        public let summary: String
         public let dayNames: [DayName]
-        public let highlights: [Highlight]
+        public let moments: [Moment]
+        public let highlights: [UUID]
 
-        public init(title: String, text: String, dayNames: [DayName] = [], highlights: [Highlight]) {
+        public init(title: String, summary: String = "", dayNames: [DayName] = [], moments: [Moment] = [], highlights: [UUID]) {
             self.title = title
-            self.text = text
+            self.summary = summary
             self.dayNames = dayNames
+            self.moments = moments
             self.highlights = highlights
         }
+    }
+
+    /// Written before recaps had a sentence and moment names: offered for an update like an outdated one.
+    public var isEarlierFormat: Bool {
+        summary.isEmpty
     }
 
     public func name(ofDay day: Int) -> String? {

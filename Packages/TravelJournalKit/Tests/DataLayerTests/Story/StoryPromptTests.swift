@@ -51,7 +51,7 @@ struct StoryPromptTests {
     }
 
     @Test func highlightsAndDayNamesCanOnlyNameWhatIsListed() throws {
-        let json = String(decoding: try JSONEncoder().encode(try StoryPrompt.schema(entryCount: 2, dayNumbers: [1, 4], style: .retellOnly)), as: UTF8.self)
+        let json = String(decoding: try JSONEncoder().encode(try StoryPrompt.schema(entryCount: 2, dayNumbers: [1, 4], momentCount: 1, style: .retellOnly)), as: UTF8.self)
 
         #expect(json.contains("\"e2\""))
         #expect(!json.contains("\"e3\""))
@@ -67,23 +67,23 @@ struct StoryPromptTests {
         let entries = entries()
         let content = GeneratedContent(properties: [
             "title": "Steam and ice cream",
-            "intro": "You went to Owakudani.",
+            "summary": "A warm, steamy start.",
             "days": [
                 GeneratedContent(properties: ["day": "Day 1", "name": "Steam and black eggs"]),
             ],
-            "highlights": [
-                GeneratedContent(properties: ["entry": "e1", "caption": "Black ice cream"]),
-                GeneratedContent(properties: ["entry": "e9", "caption": "Not an entry"]),
+            "moments": [
+                GeneratedContent(properties: ["moment": "m1", "name": "Not a moment here"]),
             ],
+            "highlights": ["e1", "e9"],
         ])
 
         let draft = try StoryPrompt.draft(from: content, entries: entries)
 
         #expect(draft == TripStory.Draft(
             title: "Steam and ice cream",
-            text: "You went to Owakudani.",
+            summary: "A warm, steamy start.",
             dayNames: [.init(day: 1, name: "Steam and black eggs")],
-            highlights: [.init(entryID: entries[0].id, caption: "Black ice cream")]
+            highlights: [entries[0].id]
         ))
     }
 
@@ -91,7 +91,18 @@ struct StoryPromptTests {
     /// change what the user did.
     @Test func onlyTheCloudStyleMayAddPlaceContext() {
         #expect(StoryPrompt.Style.retellOnly.instructions.contains("don't add facts about the places"))
-        #expect(StoryPrompt.Style.withPlaceContext.instructions.contains("well-known context about a place"))
+        #expect(StoryPrompt.Style.withPlaceContext.instructions.contains("well-known name of a place"))
         #expect(StoryPrompt.Style.withPlaceContext.instructions.contains("never invent or embellish it"))
+    }
+
+    /// The model only names the stacks the rules made, listed under labels it can't get wrong.
+    @Test func listsTheTimelinesStacksAsMomentsToName() {
+        let start = Date(timeIntervalSince1970: 1_795_000_000)
+        let photos = (0..<2).map { Entry(tripID: trip.id, text: "", photoNames: ["p.jpg"], createdAt: start.addingTimeInterval(Double($0) * 120)) }
+        let note = Entry(tripID: trip.id, text: "Dinner", createdAt: start.addingTimeInterval(3 * 3_600))
+        let entries = photos + [note]
+
+        #expect(StoryPrompt.momentGroups(in: entries, calendar: calendar) == [[0, 1]])
+        #expect(StoryPrompt.journal(for: trip, entries: entries, calendar: calendar).contains("m1: e1, e2"))
     }
 }

@@ -72,9 +72,7 @@ struct PreviewStoryWriter: TripStoryWriter {
         try await Task.sleep(for: .seconds(1))
         return TripStory.Draft(
             title: "Steam, ramen and sore feet",
-            text: "You started at Owakudani, where the ice cream was black and the air smelled of sulphur. "
-                + "By night you had walked twenty thousand steps, and the best ramen of your life made up for every one.",
-            highlights: entries.prefix(2).map { TripStory.Highlight(entryID: $0.id, caption: "Where the trip began.") }
+            highlights: entries.prefix(2).map(\.id)
         )
     }
 }

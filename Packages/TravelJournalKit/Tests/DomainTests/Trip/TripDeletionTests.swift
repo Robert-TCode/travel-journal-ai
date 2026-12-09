@@ -43,7 +43,7 @@ struct TripDeletionTests {
     }
 
     private func story(for trip: Trip) -> TripStory {
-        TripStory(tripID: trip.id, title: "", text: "", highlights: [], writer: .onDevice, entryIDs: [], createdAt: .now)
+        TripStory(tripID: trip.id, title: "", summary: "S", highlights: [], writer: .onDevice, entryIDs: [], createdAt: .now)
     }
 
     @Test("removes the trip, its memories with their files, and its recap")

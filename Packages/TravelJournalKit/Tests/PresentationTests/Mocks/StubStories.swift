@@ -2,7 +2,7 @@ import Domain
 import Foundation
 
 struct StubStoryWriter: TripStoryWriter {
-    var result: Result<TripStory.Draft, any Error> = .success(TripStory.Draft(title: "", text: "", highlights: []))
+    var result: Result<TripStory.Draft, any Error> = .success(TripStory.Draft(title: "", summary: "S", highlights: []))
 
     var writer: TripStory.Writer { .onDevice }
 

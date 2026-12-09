@@ -155,13 +155,13 @@ struct TripView: View {
 
     private var days: some View {
         let days = viewModel.days()
-        let highlights = viewModel.highlightCaptions
+        let starred = viewModel.starredEntryIDs
         let media = TimelineMedia(photoURLs: viewModel.photoURLs(of:), videoURL: viewModel.videoURL(of:), displayed: viewModel.displayed)
         return ForEach(days) { day in
             Section {
                 ForEach(day.moments) { moment in
                     let isLast = day.id == days.last?.id && moment.id == day.moments.last?.id
-                    MomentRow(moment: moment, rail: isLast ? .endsHere : .through, dayPlace: day.place, media: media, highlight: { highlights[$0.id] })
+                    MomentRow(moment: moment, rail: isLast ? .endsHere : .through, dayPlace: day.place, media: media, isStarred: { starred.contains($0.id) })
                 }
             } header: {
                 DayHeader(

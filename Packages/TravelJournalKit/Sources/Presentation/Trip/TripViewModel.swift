@@ -64,7 +64,7 @@ final class TripViewModel {
             return Day(
                 number: number,
                 date: date,
-                moments: TimelineMoment.moments(of: dayEntries),
+                moments: TimelineMoment.moments(of: dayEntries, named: story?.moments ?? []),
                 sky: Sky.dominant(in: dayEntries, calendar: calendar),
                 isToday: isToday,
                 place: place,
@@ -73,8 +73,8 @@ final class TripViewModel {
         }
     }
 
-    var highlightCaptions: [UUID: String] {
-        Dictionary((story?.highlights ?? []).map { ($0.entryID, $0.caption) }, uniquingKeysWith: { first, _ in first })
+    var starredEntryIDs: Set<UUID> {
+        Set(story?.highlights ?? [])
     }
 
     /// The stored entry, or while it is being indexed, the same entry with the tags generated so far.

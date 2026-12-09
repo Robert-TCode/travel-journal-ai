@@ -2,16 +2,18 @@ import Domain
 import Foundation
 import SwiftData
 
-/// Highlights and day names are each stored as two parallel arrays: SwiftData stores arrays of strings natively, and the pair stays readable.
+/// Day names and moments are stored as parallel arrays: SwiftData stores arrays of strings natively, and they stay readable.
+/// A moment's entries are one string of IDs joined by commas.
 @Model
 final class TripStoryRecord {
     @Attribute(.unique) var tripID: UUID
     var title: String
-    var text: String
+    var summary: String = ""
     var highlightEntryIDs: [String] = []
-    var highlightCaptions: [String] = []
     var dayNumbers: [Int] = []
     var dayNames: [String] = []
+    var momentEntryIDs: [String] = []
+    var momentNames: [String] = []
     var writer: String
     var entryIDs: [String] = []
     var createdAt: Date
@@ -19,7 +21,6 @@ final class TripStoryRecord {
     init(_ story: TripStory) {
         tripID = story.tripID
         title = ""
-        text = ""
         writer = ""
         createdAt = story.createdAt
         update(from: story)
@@ -27,11 +28,12 @@ final class TripStoryRecord {
 
     func update(from story: TripStory) {
         title = story.title
-        text = story.text
-        highlightEntryIDs = story.highlights.map(\.entryID.uuidString)
-        highlightCaptions = story.highlights.map(\.caption)
+        summary = story.summary
+        highlightEntryIDs = story.highlights.map(\.uuidString)
         dayNumbers = story.dayNames.map(\.day)
         dayNames = story.dayNames.map(\.name)
+        momentEntryIDs = story.moments.map { $0.entryIDs.map(\.uuidString).joined(separator: ",") }
+        momentNames = story.moments.map(\.name)
         writer = story.writer.rawValue
         entryIDs = story.entryIDs.map(\.uuidString).sorted()
         createdAt = story.createdAt
@@ -41,11 +43,12 @@ final class TripStoryRecord {
         TripStory(
             tripID: tripID,
             title: title,
-            text: text,
+            summary: summary,
             dayNames: zip(dayNumbers, dayNames).map { TripStory.DayName(day: $0, name: $1) },
-            highlights: zip(highlightEntryIDs, highlightCaptions).compactMap { id, caption in
-                UUID(uuidString: id).map { TripStory.Highlight(entryID: $0, caption: caption) }
+            moments: zip(momentEntryIDs, momentNames).map { ids, name in
+                TripStory.Moment(entryIDs: ids.split(separator: ",").compactMap { UUID(uuidString: String($0)) }, name: name)
             },
+            highlights: highlightEntryIDs.compactMap(UUID.init(uuidString:)),
             writer: TripStory.Writer(rawValue: writer) ?? .onDevice,
             entryIDs: Set(entryIDs.compactMap(UUID.init(uuidString:))),
             createdAt: createdAt

@@ -15,7 +15,7 @@ private struct FixedSearcher: MemorySearcher {
 private struct NamedWriter: TripStoryWriter {
     let writer: TripStory.Writer
     func write(trip: Trip, entries: [Entry]) async throws -> TripStory.Draft {
-        TripStory.Draft(title: "\(writer)", text: "", highlights: [])
+        TripStory.Draft(title: "\(writer)", summary: "S", highlights: [])
     }
 }
 

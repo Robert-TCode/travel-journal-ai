@@ -51,16 +51,21 @@ final class StoryEvalRunner: EvalRunner {
                     let draft = try await withTimeout(.seconds(120)) { try await writer.write(trip: trip, entries: tripEntries) }
                     let milliseconds = Int(start.duration(to: clock.now) / .milliseconds(1))
                     let titles = Dictionary(tripEntries.map { ($0.id, SpotlightEntryIndex.title(for: $0)) }, uniquingKeysWith: { first, _ in first })
-                    let highlights = draft.highlights.map { "- \(titles[$0.entryID] ?? "?"): \($0.caption)" }
+                    let highlights = draft.highlights.map { "- ★ \(titles[$0] ?? "?")" }
                     let days = draft.dayNames.map { "- Day \($0.day): \($0.name)" }
+                    let moments = draft.moments.map { moment in
+                        "- \(moment.name): " + moment.entryIDs.map { titles[$0] ?? "?" }.joined(separator: " + ")
+                    }
                     sections.append("""
                         ## \(trip.name), \(name): \(tripEntries.count) entries, \(milliseconds) ms, thermal \(ProcessInfo.processInfo.thermalState.label)
 
                         **\(draft.title)**
 
-                        \(draft.text)
+                        \(draft.summary)
 
                         \(days.joined(separator: "\n"))
+
+                        \(moments.joined(separator: "\n"))
 
                         \(highlights.joined(separator: "\n"))
                         """)

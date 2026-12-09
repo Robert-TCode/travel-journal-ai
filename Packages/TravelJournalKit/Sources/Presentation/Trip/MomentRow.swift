@@ -8,7 +8,7 @@ struct MomentRow: View {
     let rail: TimelineRail
     let dayPlace: String?
     let media: TimelineMedia
-    let highlight: (Entry) -> String?
+    let isStarred: (Entry) -> Bool
 
     var body: some View {
         TimelineRow(rail: rail) {
@@ -18,7 +18,7 @@ struct MomentRow: View {
                 } else {
                     ForEach(moment.entries) { entry in
                         NavigationLink(value: EntryRoute(entry)) {
-                            EntryMoment(entry: media.displayed(entry), place: place(of: entry), media: media, highlight: highlight(entry))
+                            EntryMoment(entry: media.displayed(entry), place: place(of: entry), media: media, isStarred: isStarred(entry))
                         }
                         .buttonStyle(.plain)
                     }
@@ -40,47 +40,44 @@ struct MomentRow: View {
         let count = moment.entries.allSatisfy { !$0.hasWrittenNote && $0.audioName == nil }
             ? "\(visuals.count) \(visuals.count == 1 ? "capture" : "captures")"
             : "\(moment.entries.count) memories"
-        // A starred memory inside a closed stack would otherwise hide the recap's highlight.
-        let starred = moment.entries.lazy.compactMap(highlight).first
+        // A starred memory inside a closed stack would otherwise hide the recap's star.
+        let starred = moment.entries.contains(where: isStarred)
+        let title = moment.name ?? place(of: first)
         let route = MomentRoute(entryIDs: moment.entries.map(\.id), tripID: first.tripID, selectedID: first.id)
         return NavigationLink(value: route) {
-            VStack(alignment: .leading, spacing: Spacing.s) {
-                if let starred {
-                    Label(starred, systemImage: "star.fill")
-                        .font(.dsMeta)
-                        .foregroundStyle(Palette.accent)
-                }
-                HStack(spacing: Spacing.m) {
-                    if visuals.isEmpty {
-                        RoundPhoto(size: 44) {
-                            ZStack {
-                                Sky(entry: first).gradient
-                                Image(systemName: "quote.opening").foregroundStyle(Sky(entry: first).foreground)
-                            }
-                        }
-                    } else {
-                        PhotoStack(count: visuals.count, size: 44) { index in
-                            MediaCircleContent(visual: visuals[index], sky: Sky(entry: first))
+            HStack(spacing: Spacing.m) {
+                if visuals.isEmpty {
+                    RoundPhoto(size: 44) {
+                        ZStack {
+                            Sky(entry: first).gradient
+                            Image(systemName: "quote.opening").foregroundStyle(Sky(entry: first).foreground)
                         }
                     }
-                    VStack(alignment: .leading, spacing: 2) {
-                        if let place = place(of: first) {
-                            Text(place)
-                                .font(.dsBody.weight(.semibold))
-                                .foregroundStyle(Palette.ink)
-                        }
-                        if let words {
-                            Text("“\(words)”")
-                                .font(.dsMeta)
-                                .foregroundStyle(Palette.ink)
-                                .lineLimit(1)
-                        }
-                        Text("\(EntryTimestamp.time(of: first.createdAt)) · \(count)")
+                } else {
+                    PhotoStack(count: visuals.count, size: 44) { index in
+                        MediaCircleContent(visual: visuals[index], sky: Sky(entry: first))
+                    }
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    if let title {
+                        Text(title)
+                            .font(.dsBody.weight(.semibold))
+                            .foregroundStyle(Palette.ink)
+                    }
+                    if let words {
+                        Text("“\(words)”")
                             .font(.dsMeta)
+                            .foregroundStyle(Palette.ink)
+                            .lineLimit(1)
+                    }
+                    HStack(spacing: Spacing.s) {
+                        if starred { StarMark() }
+                        Text("\(EntryTimestamp.time(of: first.createdAt)) · \(count)")
                             .foregroundStyle(Palette.secondaryInk)
                     }
-                    Spacer(minLength: 0)
+                    .font(.dsMeta)
                 }
+                Spacer(minLength: 0)
             }
             .contentShape(Rectangle())
         }
@@ -119,18 +116,13 @@ private struct EntryMoment: View {
     let entry: Entry
     let place: String?
     let media: TimelineMedia
-    let highlight: String?
+    let isStarred: Bool
     @Environment(LiveIndexing.self) private var live: LiveIndexing?
 
     private var sky: Sky { Sky(entry: entry) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s) {
-            if let highlight {
-                Label(highlight, systemImage: "star.fill")
-                    .font(.dsMeta)
-                    .foregroundStyle(Palette.accent)
-            }
             if entry.hasVisuals {
                 visualHeader
             }
@@ -192,6 +184,7 @@ private struct EntryMoment: View {
     /// Time, mood and a few tags. While indexing runs, a quiet sign that more is coming.
     private var meta: some View {
         HStack(spacing: Spacing.s) {
+            if isStarred { StarMark() }
             Text(EntryTimestamp.time(of: entry.createdAt))
             if entry.audioName != nil && !entry.hasVisuals {
                 Image(systemName: "waveform")
@@ -239,5 +232,15 @@ private struct MediaCircleContent: View {
                     .shadow(radius: 2)
             }
         }
+    }
+}
+
+/// The recap's star on a memory: a mark, not a sentence, so the user's own words stay the only text.
+private struct StarMark: View {
+    var body: some View {
+        Image(systemName: "star.fill")
+            .font(.dsMeta)
+            .foregroundStyle(Palette.accent)
+            .accessibilityLabel("Highlight")
     }
 }

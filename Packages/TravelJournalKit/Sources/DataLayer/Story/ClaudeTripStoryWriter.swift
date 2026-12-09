@@ -25,7 +25,7 @@ public final class ClaudeTripStoryWriter: TripStoryWriter {
             let session = LanguageModelSession(model: model, instructions: style.instructions)
             let response = try await session.respond(
                 to: StoryPrompt.journal(for: trip, entries: entries),
-                schema: StoryPrompt.schema(entryCount: entries.count, dayNumbers: StoryPrompt.dayNumbers(for: trip, entries: entries), style: style)
+                schema: StoryPrompt.schema(entryCount: entries.count, dayNumbers: StoryPrompt.dayNumbers(for: trip, entries: entries), momentCount: StoryPrompt.momentGroups(in: entries).count, style: style)
             )
             let draft = try StoryPrompt.draft(from: response.content, entries: entries)
             logger.info("""

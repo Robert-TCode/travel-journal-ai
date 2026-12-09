@@ -50,8 +50,8 @@ struct TripViewModelTests {
     func aRecapNamesItsDays() async {
         let ramen = Entry(tripID: trip.id, text: "Ramen", createdAt: Date(timeIntervalSince1970: 1_795_000_000), placeName: "Kyoto, Japan")
         let writer = StubStoryWriter(result: .success(TripStory.Draft(
-            title: "Noodles", text: "You ate ramen.", dayNames: [.init(day: 1, name: "Noodle night")],
-            highlights: [.init(entryID: ramen.id, caption: "Dinner")]
+            title: "Noodles", dayNames: [.init(day: 1, name: "Noodle night")],
+            highlights: [ramen.id]
         )))
         let sut = makeSUT(stories: .stub(writer: writer))
         let task = await observing(sut, [ramen])
@@ -61,7 +61,7 @@ struct TripViewModelTests {
 
         #expect(sut.story?.title == "Noodles")
         #expect(sut.storyIsCurrent)
-        #expect(sut.highlightCaptions == [ramen.id: "Dinner"])
+        #expect(sut.starredEntryIDs == [ramen.id])
         #expect(sut.days(now: .distantFuture, calendar: calendar).first?.detail?.hasSuffix("· Noodle night") == true)
         #expect(sut.places == ["Kyoto"])
     }
@@ -71,7 +71,7 @@ struct TripViewModelTests {
     func aStoredRecapOpensAndIsMarkedOutdatedByNewEntries() async {
         let ramen = Entry(tripID: trip.id, text: "Ramen")
         let stored = TripStory(
-            tripID: trip.id, title: "Earlier", text: "Text", highlights: [], writer: .onDevice,
+            tripID: trip.id, title: "Earlier", summary: "S", highlights: [], writer: .onDevice,
             entryIDs: [ramen.id], createdAt: .now
         )
         let sut = makeSUT(stories: .stub(repository: InMemoryStoryRepository([stored])))
@@ -266,6 +266,19 @@ struct TimelineMomentTests {
         later.text = "Dinner"
 
         #expect(TimelineMoment.moments(of: [sparks, blade, later]).map(\.entries.count) == [2, 1])
+    }
+
+    /// The recap's moments stack as named; the rules still group what lies around them.
+    @Test func theRecapsMomentsStackFirstAndTheRulesGroupTheRest() {
+        var note = photo(after: 2)
+        note.text = "Ryuk for a thousand yen"
+        let entries = [photo(after: 0), note, photo(after: 40), photo(after: 42)]
+        let named = [TripStory.Moment(entryIDs: [entries[0].id, entries[1].id], name: "Figure shopping")]
+
+        let moments = TimelineMoment.moments(of: entries, named: named)
+
+        #expect(moments.map(\.entries.count) == [2, 2])
+        #expect(moments.map(\.name) == ["Figure shopping", nil])
     }
 
     @Test func aSharedTopicStillNeedsTheSamePlaceAndTime() {

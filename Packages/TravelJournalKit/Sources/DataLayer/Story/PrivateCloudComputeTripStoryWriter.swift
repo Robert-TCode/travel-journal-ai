@@ -35,7 +35,7 @@ public final class PrivateCloudComputeTripStoryWriter: TripStoryWriter {
         let clock = ContinuousClock()
         let start = clock.now
         let style = StoryPrompt.Style.retellOnly
-        let schema = try StoryPrompt.schema(entryCount: entries.count, dayNumbers: StoryPrompt.dayNumbers(for: trip, entries: entries), style: style)
+        let schema = try StoryPrompt.schema(entryCount: entries.count, dayNumbers: StoryPrompt.dayNumbers(for: trip, entries: entries), momentCount: StoryPrompt.momentGroups(in: entries).count, style: style)
         // PCC can't count tokens up front, so a journal over its context is retried with shorter notes.
         for noteLength in StoryPrompt.noteLengths {
             do {
