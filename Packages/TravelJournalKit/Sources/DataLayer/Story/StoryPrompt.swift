@@ -68,7 +68,7 @@ enum StoryPrompt {
         var lines = ["Trip: \(trip.name)"]
         for day in days.keys.sorted() {
             lines.append("")
-            lines.append("Day \(trip.dayNumber(of: day, calendar: calendar)), \(day.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(english)))")
+            lines.append("Day \(trip.dayNumber(of: day, calendar: calendar)), \(day.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(english)))")
             for index in days[day]!.sorted() {
                 lines.append("\(label(at: index)): " + line(for: entries[index], noteLength: noteLength))
             }

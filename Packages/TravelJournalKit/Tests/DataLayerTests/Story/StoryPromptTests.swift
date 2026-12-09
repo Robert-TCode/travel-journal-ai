@@ -28,10 +28,10 @@ struct StoryPromptTests {
             <journal>
             Trip: Japan
 
-            Day 1, Wednesday, November 18
+            Day 1, Wednesday, November 18, 2026
             e1: Owakudani · "Black ice cream!" · tags: ice cream · felt amazed
 
-            Day 2, Thursday, November 19
+            Day 2, Thursday, November 19, 2026
             e2: a photo · tags: temple
             </journal>
             """)
