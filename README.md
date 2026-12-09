@@ -86,8 +86,9 @@ The sessions I built from, and the lesson each one turned into in code:
 
 ## The app
 
-Three screens. **Trips** lists every trip as a card in the sky it saw most. A **trip** is a timeline: a day at a time,
-round photos, your words as quotes, and photos taken moments apart in one spot shown as one stack. A **memory** shows
+Three screens. **Trips** lists every trip as a card in the sky it saw most; a long press deletes one, with its
+memories and files. A **trip** is a timeline: a day at a time, round photos, your words as quotes, and memories of one
+moment shown as one stack. A **memory** shows
 one capture with its tags, note and voice note, all editable. Search is a sheet over all trips, reachable from Trips
 and from the trip you're on. With a trip under way, the app opens straight into it, scrolled to today.
 
@@ -128,6 +129,18 @@ flowchart LR
   screen. Typed tags are cleaned like the model's (trimmed, lowercased, no duplicates), the mood stays a choice from
   its fixed list, and editing waits until indexing is done so its final save can't undo the edit. Saving re-indexes
   the memory in Spotlight.
+
+## Grouping a moment
+
+Memories stay one entry per capture; the timeline only stacks the ones that belong together. Plain code decides,
+from what indexing already stored, with no extra model call:
+
+- photos and videos without words, minutes apart in one spot;
+- anything taken in the very same spot (50 m) within a quarter of an hour;
+- memories close in time and place that share a landmark or a topic.
+
+A topic is a word the model's tags have in common, singular and without the mood or the place's own name. The model
+tagged one memory "figures" and the next "figure", so comparing tags as written missed the obvious stack.
 
 ## How search works
 
