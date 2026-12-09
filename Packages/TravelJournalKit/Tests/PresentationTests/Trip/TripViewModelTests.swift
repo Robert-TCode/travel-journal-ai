@@ -164,8 +164,8 @@ struct TimelineMomentTests {
     private let tripID = UUID()
     private let start = Date(timeIntervalSince1970: 1_795_000_000)
 
-    private func photo(after minutes: Double, at coordinate: Coordinate? = nil, place: String? = nil) -> Entry {
-        Entry(tripID: tripID, text: "", photoNames: ["p.jpg"], createdAt: start.addingTimeInterval(minutes * 60), coordinate: coordinate, placeName: place)
+    private func photo(after minutes: Double, at coordinate: Coordinate? = nil, place: String? = nil, tags: [String] = []) -> Entry {
+        Entry(tripID: tripID, text: "", photoNames: ["p.jpg"], createdAt: start.addingTimeInterval(minutes * 60), coordinate: coordinate, placeName: place, tags: tags)
     }
 
     @Test func photosMinutesApartInOneSpotFormOneStack() {
@@ -194,16 +194,84 @@ struct TimelineMomentTests {
         #expect(moments.map(\.entries.count) == [2, 1])
     }
 
-    /// Words make a moment of their own: a note or a voice note never hides inside a stack.
-    @Test func memoriesWithWordsAreNeverStacked() {
-        var captioned = photo(after: 1)
+    /// Words without a shared topic stay a moment of their own: a note never hides among unrelated photos.
+    @Test func memoriesWithWordsAndNoSharedTopicAreNotStacked() {
+        var captioned = photo(after: 1, tags: ["ice cream"])
         captioned.text = "Black ice cream"
-        var spoken = photo(after: 2)
+        var spoken = photo(after: 2, tags: ["volcano"])
         spoken.audioName = "voice.m4a"
 
-        let moments = TimelineMoment.moments(of: [photo(after: 0), captioned, spoken, photo(after: 3)])
+        let moments = TimelineMoment.moments(of: [photo(after: 0, tags: ["steam"]), captioned, spoken, photo(after: 3)])
 
         #expect(moments.map(\.entries.count) == [1, 1, 1, 1])
+    }
+
+    /// Two photos of figures and a voice note about them, in one shop over twenty minutes: one moment.
+    @Test func memoriesOnOneTopicInOnePlaceFormOneStack() {
+        var spoken = photo(after: 12, place: "Nakano", tags: ["figures", "excited"])
+        spoken.audioName = "voice.m4a"
+        let moments = TimelineMoment.moments(of: [
+            photo(after: 0, place: "Nakano", tags: ["figures", "shop"]),
+            spoken,
+            photo(after: 25, place: "Nakano", tags: ["anime", "figures"]),
+        ])
+
+        #expect(moments.map(\.entries.count) == [3])
+    }
+
+    /// Only a mood or the place itself in common says nothing about the topic.
+    @Test func aSharedMoodOrPlaceWordIsNotATopic() {
+        var ramen = photo(after: 0, place: "Shinjuku", tags: ["ramen", "shinjuku", "happy"])
+        ramen.text = "Best ramen"
+        var arcade = photo(after: 15, place: "Shinjuku", tags: ["arcade", "shinjuku", "happy"])
+        arcade.text = "Lost at the claw machine"
+
+        #expect(TimelineMoment.moments(of: [ramen, arcade]).count == 2)
+    }
+
+    /// From the iPhone: the model tagged one "figures" and the next "figure".
+    @Test func pluralsAndMultiWordTagsShareATopic() {
+        var spoken = photo(after: 0, place: "Nakano", tags: ["secondhand", "figures"])
+        spoken.audioName = "voice.m4a"
+        var noted = photo(after: 20, place: "Nakano", tags: ["thousand yen", "figure"])
+        noted.text = "Ryuk and L for a thousand yen each"
+        var dinner = photo(after: 0, place: "Ginza", tags: ["seared salmon"])
+        dinner.text = "Sushi"
+        var seconds = photo(after: 20, place: "Ginza", tags: ["salmon", "tuna"])
+        seconds.text = "Seconds"
+
+        #expect(TimelineMoment.moments(of: [spoken, noted]).count == 1)
+        #expect(TimelineMoment.moments(of: [dinner, seconds]).count == 1)
+    }
+
+    @Test func theSameLandmarkIsASharedTopic() {
+        var first = photo(after: 0, place: "Nakano", tags: ["secondhand"])
+        first.landmark = "Nakano Broadway"
+        first.text = "Four floors of old toys"
+        var second = photo(after: 25, place: "Nakano", tags: ["ryuk"])
+        second.landmark = "Nakano Broadway"
+        second.text = "Ryuk for a thousand yen"
+
+        #expect(TimelineMoment.moments(of: [first, second]).count == 1)
+    }
+
+    /// From the iPhone: "workshop, sparks" and "blade" share no word, but it is one visit in one spot.
+    @Test func memoriesInTheVerySameSpotJoinWithoutATopic() {
+        let forge = Coordinate(latitude: 35.0088, longitude: 135.4784)
+        var sparks = photo(after: 0, at: forge, tags: ["workshop", "sparks"])
+        sparks.text = "A smithy out in the hills"
+        var blade = photo(after: 15, at: forge, tags: ["blade"])
+        blade.text = "My turn at the anvil"
+        var later = photo(after: 31, at: forge, tags: ["dinner"])
+        later.text = "Dinner"
+
+        #expect(TimelineMoment.moments(of: [sparks, blade, later]).map(\.entries.count) == [2, 1])
+    }
+
+    @Test func aSharedTopicStillNeedsTheSamePlaceAndTime() {
+        let topic = ["temple"]
+        #expect(TimelineMoment.moments(of: [photo(after: 0, place: "Kyoto", tags: topic), photo(after: 5, place: "Nara", tags: topic)]).count == 2)
+        #expect(TimelineMoment.moments(of: [photo(after: 0, tags: topic), photo(after: 31, tags: topic)]).count == 2)
     }
 }
 
