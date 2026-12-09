@@ -49,6 +49,9 @@ struct TripsView: View {
             } message: { _ in
                 Text("Its memories, photos, videos and voice notes are deleted too. Copies in your photo library stay.")
             }
+            .alert("Couldn't delete the trip. Try again.", isPresented: $viewModel.deletionFailed) {
+                Button("OK", role: .cancel) {}
+            }
             .sheet(isPresented: $isSearching) {
                 SearchSheet(dependencies: dependencies)
             }

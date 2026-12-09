@@ -10,6 +10,7 @@ final class TripsViewModel {
     private var entries: [Entry] = []
 
     private(set) var hasLoaded = false
+    var deletionFailed = false
     private(set) var summaries: [TripSummary] = []
     /// Each card is painted with the sky its trip saw most.
     private(set) var skies: [Trip.ID: Sky] = [:]
@@ -37,7 +38,8 @@ final class TripsViewModel {
         }
     }
 
-    /// The list updates from the store, so a failed deletion simply leaves the trip where it was.
+    /// The list updates from the store, so a failed deletion leaves the trip on it, partly emptied at worst, and
+    /// deleting it again finishes the job.
     func delete(_ trip: Trip) async {
         let deletion = TripDeletion(
             trips: dependencies.trips,
@@ -45,7 +47,11 @@ final class TripsViewModel {
             media: dependencies.media,
             stories: dependencies.stories
         )
-        try? await deletion.delete(trip)
+        do {
+            try await deletion.delete(trip)
+        } catch {
+            deletionFailed = true
+        }
     }
 
     private func refresh() {

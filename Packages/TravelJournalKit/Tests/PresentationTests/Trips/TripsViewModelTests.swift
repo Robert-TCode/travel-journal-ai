@@ -53,4 +53,30 @@ struct TripsViewModelTests {
         while sut.canStartTrip { await Task.yield() }
         #expect(!sut.canStartTrip)
     }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aFailedDeletionIsReportedAndKeepsTheTrip() async {
+        let japan = Trip(name: "Japan", endedAt: .now)
+        let trips = FakeTripRepository(trips: [japan], failing: true)
+        let entries = MockEntryRepository()
+        let sut = TripsViewModel(dependencies: AppDependencies(
+            availability: MockAvailabilityService(),
+            entries: entries,
+            trips: trips,
+            tripLifecycle: TripLifecycle(repository: trips),
+            indexingQueue: MockIndexingQueue(),
+            context: StubContextProvider(),
+            media: MockMediaStore(),
+            recorder: MockVoiceRecorder(),
+            liveIndexing: LiveIndexing(),
+            searcher: StubMemorySearcher(),
+            stories: .stub()
+        ))
+        entries.send([])
+
+        await sut.delete(japan)
+
+        #expect(sut.deletionFailed)
+        #expect(trips.trips == [japan])
+    }
 }
