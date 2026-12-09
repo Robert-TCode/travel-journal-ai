@@ -41,39 +41,48 @@ struct MomentRow: View {
         let count = moment.entries.allSatisfy { !$0.hasWrittenNote && $0.audioName == nil }
             ? "\(visuals.count) \(visuals.count == 1 ? "capture" : "captures")"
             : "\(moment.entries.count) memories"
+        // A starred memory inside a closed stack would otherwise hide the recap's highlight.
+        let starred = moment.entries.lazy.compactMap(highlight).first
         return Button {
             withAnimation(.snappy) { isExpanded = true }
         } label: {
-            HStack(spacing: Spacing.m) {
-                if visuals.isEmpty {
-                    RoundPhoto(size: 44) {
-                        ZStack {
-                            Sky(entry: first).gradient
-                            Image(systemName: "quote.opening").foregroundStyle(Sky(entry: first).foreground)
+            VStack(alignment: .leading, spacing: Spacing.s) {
+                if let starred {
+                    Label(starred, systemImage: "star.fill")
+                        .font(.dsMeta)
+                        .foregroundStyle(Palette.accent)
+                }
+                HStack(spacing: Spacing.m) {
+                    if visuals.isEmpty {
+                        RoundPhoto(size: 44) {
+                            ZStack {
+                                Sky(entry: first).gradient
+                                Image(systemName: "quote.opening").foregroundStyle(Sky(entry: first).foreground)
+                            }
+                        }
+                    } else {
+                        PhotoStack(count: visuals.count, size: 44) { index in
+                            MediaCircleContent(visual: visuals[index], sky: Sky(entry: first))
                         }
                     }
-                } else {
-                    PhotoStack(count: visuals.count, size: 44) { index in
-                        MediaCircleContent(visual: visuals[index], sky: Sky(entry: first))
-                    }
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    if let place = place(of: first) {
-                        Text(place)
-                            .font(.dsBody.weight(.semibold))
-                            .foregroundStyle(Palette.ink)
-                    }
-                    if let words {
-                        Text("“\(words)”")
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let place = place(of: first) {
+                            Text(place)
+                                .font(.dsBody.weight(.semibold))
+                                .foregroundStyle(Palette.ink)
+                        }
+                        if let words {
+                            Text("“\(words)”")
+                                .font(.dsMeta)
+                                .foregroundStyle(Palette.ink)
+                                .lineLimit(1)
+                        }
+                        Text("\(EntryTimestamp.time(of: first.createdAt)) · \(count)")
                             .font(.dsMeta)
-                            .foregroundStyle(Palette.ink)
-                            .lineLimit(1)
+                            .foregroundStyle(Palette.secondaryInk)
                     }
-                    Text("\(EntryTimestamp.time(of: first.createdAt)) · \(count)")
-                        .font(.dsMeta)
-                        .foregroundStyle(Palette.secondaryInk)
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
             }
             .contentShape(Rectangle())
         }
