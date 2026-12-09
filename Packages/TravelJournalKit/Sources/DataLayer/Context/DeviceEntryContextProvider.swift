@@ -29,6 +29,15 @@ public final class DeviceEntryContextProvider: EntryContextProvider {
         )
     }
 
+    /// The place name and what is around a coordinate, without weather, which belongs to a moment rather than a place.
+    /// For entries captured somewhere else than here and now, like the Debug demo journal.
+    public func placeContext(at coordinate: Coordinate) async -> EntryContext {
+        let location = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        async let placeName = placeName(for: location)
+        async let nearbyPlaces = nearbyPlacesClient.places(around: coordinate)
+        return EntryContext(coordinate: coordinate, placeName: await placeName, nearbyPlaces: await nearbyPlaces)
+    }
+
     /// A fix can take long indoors; past the timeout the entry is saved without a location.
     private func currentLocation() async -> CLLocation? {
         let timeout = locationTimeout

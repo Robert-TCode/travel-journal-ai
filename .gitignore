@@ -35,3 +35,6 @@ Config/Signing.local.xcconfig
 # Search eval reports list personal entries
 Evaluation/SearchEval/report-*.md
 Evaluation/StoryEval/report-*.md
+
+# Demo journal media: personal photos and generated voice notes stay local
+Demo/Media/

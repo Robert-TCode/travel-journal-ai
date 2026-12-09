@@ -1,0 +1,371 @@
+{
+  "trips": [
+    {
+      "name": "Japan",
+      "start": "2026-10-30T15:00:00+09:00",
+      "end": "2026-11-08T10:00:00+09:00",
+      "entries": [
+        {
+          "at": "2026-10-30T18:09:00+09:00",
+          "latitude": 35.5208,
+          "longitude": 139.789,
+          "video": "bay-tunnel.mov",
+          "text": "Car tour on day one. Straight from the airport into a tunnel under the bay.",
+          "weather": "clear",
+          "dayPhase": "night"
+        },
+        {
+          "at": "2026-10-30T18:28:00+09:00",
+          "latitude": 35.4646,
+          "longitude": 139.8744,
+          "video": "umihotaru.mov",
+          "text": "A whole car meet at a parking area in the middle of the bay. Skylines everywhere, one with the hood open like an exhibit.",
+          "weather": "clear",
+          "dayPhase": "night"
+        },
+        {
+          "at": "2026-10-31T14:22:00+09:00",
+          "latitude": 35.7302,
+          "longitude": 139.7164,
+          "video": "ikebukuro.mov",
+          "text": "Halloween in Ikebukuro. Half the street is in costume, the other half is taking photos of them.",
+          "weather": "clear",
+          "dayPhase": "day"
+        },
+        {
+          "at": "2026-10-31T17:10:00+09:00",
+          "latitude": 35.709,
+          "longitude": 139.6655,
+          "photos": [
+            "figures-frieren.jpg"
+          ],
+          "text": "",
+          "voice": "nakano-figures.m4a",
+          "said": "Nakano Broadway. Floor after floor of second hand figures. Found Frieren for way less than back home.",
+          "weather": "cloudy",
+          "dayPhase": "dusk"
+        },
+        {
+          "at": "2026-10-31T17:13:00+09:00",
+          "latitude": 35.709,
+          "longitude": 139.6656,
+          "photos": [
+            "figures-ryuk.jpg"
+          ],
+          "text": "Ryuk and L for a thousand yen each. Didn't buy them. Still thinking about it.",
+          "weather": "cloudy",
+          "dayPhase": "dusk"
+        },
+        {
+          "at": "2026-11-01T16:20:00+09:00",
+          "latitude": 35.6918,
+          "longitude": 139.7037,
+          "photos": [
+            "shinjuku-street.jpg"
+          ],
+          "text": "Shinjuku just before sunset. Every building has ten signs and I can read none of them.",
+          "weather": "clear",
+          "dayPhase": "goldenHour"
+        },
+        {
+          "at": "2026-11-01T18:40:00+09:00",
+          "latitude": 35.6905,
+          "longitude": 139.7005,
+          "photos": [
+            "ramen.jpg"
+          ],
+          "text": "Iekei ramen: thick pork broth, soft eggs, a fan of nori. Best bowl of the trip so far.",
+          "weather": "clear",
+          "dayPhase": "night"
+        },
+        {
+          "at": "2026-11-01T20:30:00+09:00",
+          "latitude": 35.6935,
+          "longitude": 139.701,
+          "photos": [
+            "arcade.jpg"
+          ],
+          "text": "",
+          "voice": "shinjuku-arcade.m4a",
+          "said": "Initial D arcade in the basement. Picked the GR86 and crashed on the second corner. The guy next to me did the whole run without braking.",
+          "weather": "clear",
+          "dayPhase": "night"
+        },
+        {
+          "at": "2026-11-02T08:30:00+09:00",
+          "latitude": 35.69,
+          "longitude": 139.7,
+          "photos": [
+            "lemon-drink.jpg",
+            "chai.jpg"
+          ],
+          "text": "Konbini breakfast run: a lemon vitamin drink and a chai latte. Both weirdly good.",
+          "weather": "cloudy",
+          "dayPhase": "day"
+        },
+        {
+          "at": "2026-11-02T11:00:00+09:00",
+          "latitude": 35.6946,
+          "longitude": 139.7036,
+          "photos": [
+            "katanas.jpg",
+            "armor.jpg"
+          ],
+          "text": "Samurai museum. Up close the armor is unreal, every plate tied with silk cord, and the helmets have horns.",
+          "weather": "cloudy",
+          "dayPhase": "day"
+        },
+        {
+          "at": "2026-11-02T20:00:00+09:00",
+          "latitude": 35.6716,
+          "longitude": 139.765,
+          "photos": [
+            "sushi.jpg"
+          ],
+          "text": "Sushi dinner. We ordered seconds of the seared salmon, the salmon and the tuna. The squid was the surprise.",
+          "weather": "clear",
+          "dayPhase": "night"
+        },
+        {
+          "at": "2026-11-03T09:22:00+09:00",
+          "latitude": 35.2299,
+          "longitude": 139.0994,
+          "video": "hakone-river.mov",
+          "text": "Morning walk by the river in Hakone. Everything is green and wet, and it smells like a hot spring.",
+          "weather": "clear",
+          "dayPhase": "day"
+        },
+        {
+          "at": "2026-11-03T11:00:00+09:00",
+          "latitude": 35.2328,
+          "longitude": 139.1048,
+          "photos": [
+            "onigiri.jpg"
+          ],
+          "text": "Grilled onigiri with cheese, eel and beef. Ate two standing outside the shop.",
+          "weather": "clear",
+          "dayPhase": "day"
+        },
+        {
+          "at": "2026-11-03T13:50:00+09:00",
+          "latitude": 35.2436,
+          "longitude": 139.0198,
+          "video": "owakudani.mov",
+          "text": "Owakudani. Steam pouring out of the mountain and a menu of black eggs. Each one is supposed to add seven years to your life.",
+          "weather": "clear",
+          "dayPhase": "day"
+        },
+        {
+          "at": "2026-11-04T08:00:00+09:00",
+          "latitude": 35.2504,
+          "longitude": 139.0476,
+          "photos": [
+            "yakult.jpg"
+          ],
+          "text": "Ryokan breakfast with a tiny Yakult on the side. Grilled fish at 8 am is a new experience.",
+          "weather": "cloudy",
+          "dayPhase": "day"
+        },
+        {
+          "at": "2026-11-04T15:30:00+09:00",
+          "latitude": 35.5266,
+          "longitude": 137.5658,
+          "photos": [
+            "pineapple-juice.jpg"
+          ],
+          "text": "",
+          "voice": "magome-juice.m4a",
+          "said": "Halfway along the old road from Magome. Legs are done, and this pineapple juice from a vending machine is the best thing I've ever had.",
+          "weather": "cloudy",
+          "dayPhase": "day"
+        },
+        {
+          "at": "2026-11-04T18:10:00+09:00",
+          "latitude": 35.5275,
+          "longitude": 137.566,
+          "photos": [
+            "lanterns.jpg"
+          ],
+          "text": "Hand-painted lanterns, and an old bronze statue of a dog playing tug of war with a boy. Nobody could explain it to us.",
+          "weather": "rainy",
+          "dayPhase": "night"
+        },
+        {
+          "at": "2026-11-05T10:30:00+09:00",
+          "latitude": 35.0081,
+          "longitude": 135.7631,
+          "photos": [
+            "museum-1945.jpg",
+            "museum-miaco.jpg"
+          ],
+          "text": "Kyoto history museum. Didn't know Europeans once called the city Miaco.",
+          "weather": "cloudy",
+          "dayPhase": "day"
+        },
+        {
+          "at": "2026-11-05T21:15:00+09:00",
+          "latitude": 35.0037,
+          "longitude": 135.7757,
+          "photos": [
+            "frozen-vending.jpg"
+          ],
+          "text": "A vending machine that sells frozen Omi beef. At 9 pm. Of course there is.",
+          "weather": "clear",
+          "dayPhase": "night"
+        },
+        {
+          "at": "2026-11-06T11:00:00+09:00",
+          "latitude": 35.1205,
+          "longitude": 135.8346,
+          "photos": [
+            "matcha.jpg"
+          ],
+          "text": "Matcha on the tatami, looking out at a huge old pine held up by poles. The quietest hour of the trip.",
+          "weather": "clear",
+          "dayPhase": "day"
+        },
+        {
+          "at": "2026-11-07T13:40:00+09:00",
+          "latitude": 35.0088,
+          "longitude": 135.4784,
+          "photos": [
+            "forge.jpg"
+          ],
+          "text": "A smithy out in the hills where they still make kitchen knives by hand. Sparks everywhere.",
+          "weather": "clear",
+          "dayPhase": "day"
+        },
+        {
+          "at": "2026-11-07T13:55:00+09:00",
+          "latitude": 35.0088,
+          "longitude": 135.4785,
+          "video": "forge.mov",
+          "text": "My turn at the anvil. Much harder than it looks.",
+          "weather": "clear",
+          "dayPhase": "day"
+        },
+        {
+          "at": "2026-11-07T19:00:00+09:00",
+          "latitude": 35.005,
+          "longitude": 135.759,
+          "photos": [
+            "knife.jpg"
+          ],
+          "text": "",
+          "voice": "kyoto-knife.m4a",
+          "said": "Picked up the finished knife. It comes in a wooden box with the smith's mark on the blade. Best souvenir I've ever brought home.",
+          "weather": "clear",
+          "dayPhase": "night"
+        }
+      ]
+    },
+    {
+      "name": "Lisbon weekend",
+      "start": "2026-10-16T17:30:00+01:00",
+      "end": "2026-10-18T20:00:00+01:00",
+      "entries": [
+        {
+          "at": "2026-10-16T19:40:00+01:00",
+          "latitude": 38.7118,
+          "longitude": -9.13,
+          "text": "Made it up to the viewpoint just as the lights came on over the river. Worth every step of that hill.",
+          "weather": "clear",
+          "dayPhase": "night"
+        },
+        {
+          "at": "2026-10-17T09:15:00+01:00",
+          "latitude": 38.6975,
+          "longitude": -9.2032,
+          "text": "Pastéis de nata still warm, cinnamon on top. The queue moved faster than it looked.",
+          "weather": "cloudy",
+          "dayPhase": "day"
+        },
+        {
+          "at": "2026-10-17T13:30:00+01:00",
+          "latitude": 38.6916,
+          "longitude": -9.216,
+          "text": "",
+          "voice": "lisbon-tower.m4a",
+          "said": "The tower is smaller than I thought, but the river here is huge. Windy, and everyone is taking the same photo.",
+          "weather": "cloudy",
+          "dayPhase": "day"
+        },
+        {
+          "at": "2026-10-17T21:10:00+01:00",
+          "latitude": 38.7134,
+          "longitude": -9.1453,
+          "text": "Fado bar with eight tables. Nobody said a word during the songs. The vinho verde was cold and cheap.",
+          "weather": "clear",
+          "dayPhase": "night"
+        },
+        {
+          "at": "2026-10-18T11:00:00+01:00",
+          "latitude": 38.7166,
+          "longitude": -9.131,
+          "text": "",
+          "voice": "lisbon-tram.m4a",
+          "said": "Took tram twenty-eight up to Graça. Packed, loud, and it squeals on every corner. Loved it.",
+          "weather": "cloudy",
+          "dayPhase": "day"
+        },
+        {
+          "at": "2026-10-18T16:45:00+01:00",
+          "latitude": 38.7034,
+          "longitude": -9.1785,
+          "text": "Bookshop inside an old printing factory. Bought a postcard I'll never send.",
+          "weather": "clear",
+          "dayPhase": "day"
+        }
+      ]
+    },
+    {
+      "name": "Brașov",
+      "start": "2026-12-07T13:00:00+02:00",
+      "endsToday": true,
+      "entries": [
+        {
+          "at": "2026-12-07T15:20:00+02:00",
+          "latitude": 45.6427,
+          "longitude": 25.5887,
+          "text": "Christmas market in the square. Mulled wine in a paper cup, way too sweet, drank it anyway.",
+          "weather": "cloudy",
+          "dayPhase": "day"
+        },
+        {
+          "at": "2026-12-07T16:30:00+02:00",
+          "latitude": 45.6395,
+          "longitude": 25.5862,
+          "text": "Climbed to the Black Tower for the view over the roofs. Every one of them white.",
+          "weather": "cloudy",
+          "dayPhase": "goldenHour"
+        },
+        {
+          "at": "2026-12-08T10:30:00+02:00",
+          "latitude": 45.6394,
+          "longitude": 25.5883,
+          "text": "",
+          "voice": "brasov-rope-street.m4a",
+          "said": "Rope Street, the narrowest street in town. I can touch both walls at once. There's a tour group waiting behind me, so, quickly.",
+          "weather": "cloudy",
+          "dayPhase": "day"
+        },
+        {
+          "at": "2026-12-08T13:15:00+02:00",
+          "latitude": 45.6418,
+          "longitude": 25.5893,
+          "text": "Papanași with sour cream and blueberry jam. We shared one. Should not have shared.",
+          "weather": "cloudy",
+          "dayPhase": "day"
+        },
+        {
+          "at": "2026-12-09T09:40:00+02:00",
+          "latitude": 45.6408,
+          "longitude": 25.5876,
+          "text": "Black Church before the crowds. Cold enough inside to see my breath.",
+          "weather": "cloudy",
+          "dayPhase": "day"
+        }
+      ]
+    }
+  ]
+}

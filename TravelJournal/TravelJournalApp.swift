@@ -10,6 +10,9 @@ struct TravelJournalApp: App {
     private let indexingCoordinator: IndexingCoordinator
     private let searchableEntries: SearchIndexingEntryRepository
     private let trips: any TripRepository
+    #if DEBUG
+    private let demoJournal: DemoJournalLoader
+    #endif
 
     init() {
         let store: JournalStore
@@ -28,6 +31,9 @@ struct TravelJournalApp: App {
         )
         searchableEntries = entries
         trips = store.trips
+        #if DEBUG
+        demoJournal = DemoJournalLoader(entries: entries, trips: store.trips, media: media, places: context)
+        #endif
         indexingCoordinator = IndexingCoordinator(
             contextProvider: context,
             transcriber: SpeechTranscriberService(media: media),
@@ -90,7 +96,14 @@ struct TravelJournalApp: App {
 
     private var app: some View {
         RootView(dependencies: dependencies)
-            .task { await indexingCoordinator.resumePendingEntries() }
+            .task {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-demoJournal") {
+                    await demoJournal.loadMissingTrips()
+                }
+                #endif
+                await indexingCoordinator.resumePendingEntries()
+            }
             .task(priority: .background) { await searchableEntries.reindexAll() }
     }
 }
