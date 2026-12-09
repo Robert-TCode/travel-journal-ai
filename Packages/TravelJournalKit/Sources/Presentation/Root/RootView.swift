@@ -35,6 +35,9 @@ public struct RootView: View {
                 .navigationDestination(for: EntryRoute.self) { route in
                     EntryDetailView(route: route, dependencies: dependencies)
                 }
+                .navigationDestination(for: MomentRoute.self) { route in
+                    MomentCarouselView(route: route, dependencies: dependencies)
+                }
         }
         .tint(Palette.accent)
         .environment(dependencies.liveIndexing)

@@ -24,6 +24,13 @@ struct EntryRoute: Hashable {
     }
 }
 
+/// The memories of one moment on the timeline, opened at one of them and swiped through in order.
+struct MomentRoute: Hashable {
+    let entryIDs: [UUID]
+    let tripID: UUID
+    let selectedID: UUID
+}
+
 enum LaunchRoute {
     /// With a trip under way, the app opens straight into it, with Trips underneath for the back gesture.
     static func initialPath(for trips: [Trip]) -> [TripRoute] {

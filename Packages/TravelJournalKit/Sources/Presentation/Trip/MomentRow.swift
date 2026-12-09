@@ -2,19 +2,18 @@ import DesignSystem
 import Domain
 import SwiftUI
 
-/// One moment on the timeline. A single memory opens on tap; a stack of photos opens into its memories first.
+/// One moment on the timeline. A single memory opens on tap; a stack opens as a carousel of its memories.
 struct MomentRow: View {
     let moment: TimelineMoment
     let rail: TimelineRail
     let dayPlace: String?
     let media: TimelineMedia
     let highlight: (Entry) -> String?
-    @State private var isExpanded = false
 
     var body: some View {
         TimelineRow(rail: rail) {
             VStack(alignment: .leading, spacing: Spacing.m) {
-                if moment.isGroup && !isExpanded {
+                if moment.isGroup {
                     stack
                 } else {
                     ForEach(moment.entries) { entry in
@@ -43,9 +42,8 @@ struct MomentRow: View {
             : "\(moment.entries.count) memories"
         // A starred memory inside a closed stack would otherwise hide the recap's highlight.
         let starred = moment.entries.lazy.compactMap(highlight).first
-        return Button {
-            withAnimation(.snappy) { isExpanded = true }
-        } label: {
+        let route = MomentRoute(entryIDs: moment.entries.map(\.id), tripID: first.tripID, selectedID: first.id)
+        return NavigationLink(value: route) {
             VStack(alignment: .leading, spacing: Spacing.s) {
                 if let starred {
                     Label(starred, systemImage: "star.fill")
@@ -87,7 +85,7 @@ struct MomentRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Shows each one")
+        .accessibilityHint("Opens each one to swipe through")
     }
 }
 
