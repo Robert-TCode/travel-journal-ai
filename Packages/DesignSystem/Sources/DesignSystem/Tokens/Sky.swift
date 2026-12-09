@@ -45,30 +45,30 @@ public struct Sky: Sendable, Hashable {
         switch (phase, condition) {
         case (nil, _): return ([0xE7E1DA, 0xF5F1EC], 0x2A221D)
 
-        case (.dawn, .clear): return ([0x9A93C4, 0xDDA6BC, 0xF6CCA8], 0x2E2638)
-        case (.dawn, .cloudy): return ([0x7D7895, 0xC9A9B6, 0xE8D3C6], 0x2E2638)
-        case (.dawn, .wet): return ([0xA6A6B8, 0xC4BDC6, 0xDCD3D1], 0x2E2638)
-        case (.dawn, .heavy): return ([0x4D4B63, 0x8B8296], white)
+        case (.dawn, .clear): return ([0x7F7BD6, 0xE79AC0, 0xFFC79A], 0x2A1F45)
+        case (.dawn, .cloudy): return ([0x8A7FB8, 0xD4A3C3, 0xF2D2C4], 0x2A1F45)
+        case (.dawn, .wet): return ([0x8F98C2, 0xC0B6D6, 0xE6D6DC], 0x262447)
+        case (.dawn, .heavy): return ([0x433F75, 0x7B6E9E], white)
 
-        case (.day, .clear): return ([0x8CC3EC, 0xDCEEFA], 0x12324A)
-        case (.day, .cloudy): return ([0xC3CFDA, 0xEEF1F3], 0x22313D)
-        case (.day, .wet): return ([0x8D9AA8, 0xC4CCD3], 0x152029)
-        case (.day, .heavy): return ([0x565B73, 0x7E8197], white)
+        case (.day, .clear): return ([0x4EA2EE, 0x9BD3FA, 0xD8F0FF], 0x0A2A4A)
+        case (.day, .cloudy): return ([0x9FB2E3, 0xC8D3F2, 0xEDE6F2], 0x1C2752)
+        case (.day, .wet): return ([0x6E95AE, 0xA4C3CF, 0xD3E4E6], 0x0F2733)
+        case (.day, .heavy): return ([0x4C5A80, 0x76839F], white)
 
-        case (.goldenHour, .clear): return ([0xF2B35E, 0xF08A4B, 0xE5674A], 0x3A1A0C)
-        case (.goldenHour, .cloudy): return ([0xE8B98A, 0xD99A86, 0xB7A0B5], 0x3A1F1A)
-        case (.goldenHour, .wet): return ([0xD8B79F, 0xB6ABB5], 0x2E1F1A)
-        case (.goldenHour, .heavy): return ([0x8E6A63, 0x5E5670], white)
+        case (.goldenHour, .clear): return ([0xFFC15E, 0xFF8A4C, 0xF0546A], 0x3A120A)
+        case (.goldenHour, .cloudy): return ([0xF6B784, 0xE8918F, 0xB98FC4], 0x3A1525)
+        case (.goldenHour, .wet): return ([0xE3B596, 0xC39AB0, 0x9C9CC4], 0x2E1630)
+        case (.goldenHour, .heavy): return ([0x8E5C62, 0x5A4C7A], white)
 
-        case (.dusk, .clear): return ([0x2C2A5E, 0x7A4A86, 0xC4524F, 0xD06A45], white)
-        case (.dusk, .cloudy): return ([0x3E3A66, 0x8B5E8E, 0xB0656F], white)
-        case (.dusk, .wet): return ([0x33334F, 0x6C5A78], white)
-        case (.dusk, .heavy): return ([0x211D3A, 0x4E3A5E], white)
+        case (.dusk, .clear): return ([0x2A2470, 0x8B3F9C, 0xD94F66, 0xD9653F], white)
+        case (.dusk, .cloudy): return ([0x36336E, 0x7E4E92, 0xC0607A], white)
+        case (.dusk, .wet): return ([0x2C3160, 0x5E5486, 0x8A6390], white)
+        case (.dusk, .heavy): return ([0x1F1840, 0x4A2E66], white)
 
-        case (.night, .clear): return ([0x0F1636, 0x2B2F63], white)
-        case (.night, .cloudy): return ([0x1F2233, 0x3D3F55], white)
-        case (.night, .wet): return ([0x1A2029, 0x343C49], white)
-        case (.night, .heavy): return ([0x16132A, 0x352B4E], white)
+        case (.night, .clear): return ([0x08103F, 0x22328F, 0x4B3CA0], white)
+        case (.night, .cloudy): return ([0x1A1E3E, 0x3A3F6E], white)
+        case (.night, .wet): return ([0x10202E, 0x24475A], white)
+        case (.night, .heavy): return ([0x150F2E, 0x3A2560], white)
         }
     }
 }
